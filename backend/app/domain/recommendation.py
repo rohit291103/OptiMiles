@@ -7,6 +7,7 @@ recommendation, plus catalog_snapshot_version + engine_version).
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.context import WithheldItem
 from app.domain.feasibility import FeasibilityVerdict
 from app.domain.goal import RewardRequirement, TravelGoal
 from app.domain.narration import RecommendationNarration
@@ -29,6 +30,11 @@ class FinalRecommendation(BaseModel):
     risks_and_limitations: tuple[str, ...] = ()
     assumed_flags: tuple[str, ...] = Field(
         default=(), description="UI hints: 'based on default spend profile — edit to refine'"
+    )
+    withheld: tuple[WithheldItem, ...] = Field(
+        default=(),
+        description="Cards, rates, transfers and bonuses left out as unverified — "
+        "names only. A plan with entries here is the best of what we could compare.",
     )
     catalog_snapshot_version: str
     engine_version: str

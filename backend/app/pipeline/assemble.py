@@ -12,6 +12,9 @@ Two derived fields are assembled here from existing artifacts, not invented:
 - **`assumed_flags`** — UI hints. Surfaces the `assumed` spend profile and any
   `assumed_fields` on the intent (e.g. origin taken from the user profile), so
   the frontend can say "based on a default — edit to refine."
+- **`withheld`** — what the verified view left out (decision log
+  2026-11-22-goal-engine-verified-only.md), filtered to what the user can
+  act on: held cards and cards the plan could have suggested adding.
 - **`risks_and_limitations`** — the honest caveats the blueprint's
   Recommendation Package requires, drawn from the verdict (tight feasibility,
   stale chart) and the recommended strategy's own risk signals.
@@ -25,6 +28,7 @@ from app.domain import (
     PlanningContext,
     RankedStrategy,
     RecommendationNarration,
+    WithheldItem,
 )
 
 # MVP scope excludes award availability (miles ≠ seats); the recommendation
@@ -55,8 +59,19 @@ def assemble_recommendation(
         narration=narration,
         risks_and_limitations=_risks(context, verdict, recommended),
         assumed_flags=_assumed_flags(context, intent),
+        withheld=_withheld_for_user(context),
         catalog_snapshot_version=context.snapshot.version,
         engine_version=ENGINE_VERSION,
+    )
+
+
+def _withheld_for_user(context: PlanningContext) -> tuple[WithheldItem, ...]:
+    """What the user is told was left out: the cards they hold, plus cards the
+    plan could have suggested adding. The rest of `context.withheld` (cards
+    nobody can get, or that the user ruled out) was never a candidate."""
+    adding = not context.constraints.no_new_cards
+    return tuple(
+        item for item in context.withheld if item.in_wallet or (adding and item.acquirable)
     )
 
 

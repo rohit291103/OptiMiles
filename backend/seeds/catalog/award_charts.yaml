@@ -27,6 +27,16 @@
 #   blip — availability was restored within days; the 2026-03-28 change
 #   devalued ACCESS awards only, not Saver.
 #
+# India → Europe and India → North America REMOVED (2026-11-22, user
+# decision, Week 47 Session 3). Their 108,500 / 117,000 were Singapore-origin
+# zone prices that no source showed for an Indian origin, and the airline's
+# miles calculator prices only nonstops, so it could not confirm them. The goal
+# engine now builds only from verified rows, so a flagged chart row could
+# never back a plan anyway: the routes are "not covered", and the goal form no
+# longer offers London or New York. Re-add a row only with an India-origin
+# source (the full zone-to-zone KrisFlyer chart). Never sum the legs.
+# Decision log: 2026-11-22-goal-engine-verified-only.md.
+#
 # Maharaja Club rows are deliberately ABSENT: no verified data yet, and an
 # absent row fails honestly as "unsupported route" while a wrong row lies.
 # Hotel partners (Marriott/Accor) have no award-chart rows by design —
@@ -95,39 +105,3 @@
   verified_on: 2026-11-16
   needs_verification: false
 
-- partner: krisflyer
-  origin_region: India
-  destination_region: Europe
-  cabin_class: business
-  award_type: saver
-  miles_required: 108500
-  effective_date: 2025-11-01
-  # SOURCE DEFECT (2026-11-06): 108,500 is the SINGAPORE → Europe (Zone 11)
-  # Saver price on the suitesmile chart, which lists no India-origin Europe
-  # fare. Only pointsmax.in (secondary) claims it for India → Europe via SIN.
-  # STILL UNVERIFIABLE (2026-11-16): the singaporeair.com miles calculator
-  # prices only Singapore Airlines' own nonstops, and India → London connects
-  # via SIN, so it returns nothing. Do NOT sum BOM-SIN + SIN-LHR: KrisFlyer
-  # prices a connecting itinerary by origin/destination zone, not per leg.
-  # The source to find is the full zone-to-zone KrisFlyer award chart.
-  # Unsourced taxes (₹32,000) dropped, as on the Singapore rows.
-  source: suitesmile.com KrisFlyer award charts (2026-03-28) — Singapore→Europe (Zone 11) saver, NOT India-origin; pointsmax.in claims the same figure India→Europe via SIN — VERIFY India-origin price
-  verified_on: 2026-07-04
-  needs_verification: true
-
-- partner: krisflyer
-  origin_region: India
-  destination_region: North America
-  cabin_class: business
-  award_type: saver
-  miles_required: 117000
-  effective_date: 2025-11-01
-  # SOURCE DEFECT (2026-11-06): 117,000 / 112,500 are SINGAPORE → USA East /
-  # West Saver prices (Zones 13 / 12). No India-origin US price was found.
-  # STILL UNVERIFIABLE (2026-11-16): same as Europe — the miles calculator has
-  # no India → New York price (connects via SIN). "North America" maps only to
-  # New York (goal_resolution.CITIES), i.e. the East-coast zone.
-  # Unsourced taxes (₹38,000) dropped, as on the Singapore rows.
-  source: suitesmile.com KrisFlyer award charts (2026-03-28) — Singapore→USA EAST coast (Zone 13) saver, NOT India-origin (west coast 112,500) — VERIFY India-origin price
-  verified_on: 2026-07-04
-  needs_verification: true

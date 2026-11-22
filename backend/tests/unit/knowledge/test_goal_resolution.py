@@ -69,33 +69,41 @@ def test_missing_origin_asks_for_clarification(snapshot: CatalogSnapshot) -> Non
 
 
 def test_route_without_chart_row_is_explicitly_unsupported(snapshot: CatalogSnapshot) -> None:
-    """India → Europe FIRST has no chart row in the seeds: must reject with
-    the supported alternatives, never estimate (blueprint Stage 2)."""
+    """London is a known city (Europe) with no chart row since 2026-11-22:
+    must reject with the supported alternatives, never estimate (blueprint
+    Stage 2)."""
     result = resolve_goal(
-        _intent(destination_city="London", cabin_class="first"), snapshot, today=TODAY
+        _intent(destination_city="London", cabin_class="business"), snapshot, today=TODAY
     )
     assert isinstance(result, UnsupportedRoute)
     assert result.supported_routes  # tells the user what IS possible
-    assert any("Europe" in route for route in result.supported_routes)
+    assert all("Southeast Asia" in route for route in result.supported_routes)
 
 
-def test_all_three_mvp_destinations_resolve_in_business(snapshot: CatalogSnapshot) -> None:
-    for city, region in [
-        ("Singapore", "Southeast Asia"),
-        ("London", "Europe"),
-        ("New York", "North America"),
-    ]:
-        result = resolve_goal(_intent(destination_city=city), snapshot, today=TODAY)
-        assert isinstance(result, GoalResolution), f"{city} should resolve"
-        assert result.destination_region == region
+def test_singapore_resolves_and_london_new_york_are_not_covered(
+    snapshot: CatalogSnapshot,
+) -> None:
+    """Their unverifiable chart rows were removed (decision log
+    2026-11-22-goal-engine-verified-only.md). The cities stay known, so the
+    answer is "not covered", never "which city?"."""
+    result = resolve_goal(_intent(destination_city="Singapore"), snapshot, today=TODAY)
+    assert isinstance(result, GoalResolution)
+    assert result.destination_region == "Southeast Asia"
+    for city in ("London", "New York"):
+        refused = resolve_goal(_intent(destination_city=city), snapshot, today=TODAY)
+        assert isinstance(refused, UnsupportedRoute), city
 
 
 def test_city_matching_is_case_and_spacing_tolerant(snapshot: CatalogSnapshot) -> None:
     result = resolve_goal(
-        _intent(origin_city="  hyderabad ", destination_city="new york"), snapshot, today=TODAY
+        _intent(origin_city="  hyderabad ", destination_city=" SINGAPORE"), snapshot, today=TODAY
     )
     assert isinstance(result, GoalResolution)
-    assert result.destination_region == "North America"
+    assert result.destination_region == "Southeast Asia"
+    # An alias still maps to its city: "nyc" is known, just not covered.
+    assert isinstance(
+        resolve_goal(_intent(destination_city="nyc"), snapshot, today=TODAY), UnsupportedRoute
+    )
 
 
 def test_ambiguous_program_hint_asks_for_clarification(snapshot: CatalogSnapshot) -> None:

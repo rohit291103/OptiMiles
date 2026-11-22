@@ -39,7 +39,10 @@ CITIES: dict[str, str] = {
     "Kolkata": "India",
     "Pune": "India",
     "Ahmedabad": "India",
-    # MVP destinations (Scope v2: Singapore, London, New York)
+    # Destinations. A city is OFFERED only while a chart row covers its region
+    # (`covered_routes`). London and New York stay mapped although their rows
+    # were removed (2026-11-22): a goal there is answered "not covered", not
+    # "unknown city".
     "Singapore": "Southeast Asia",
     "London": "Europe",
     "New York": "North America",
@@ -107,6 +110,17 @@ class RouteCoverage(BaseModel):
         )
 
 
+def destination_question(snapshot: CatalogSnapshot) -> str:
+    """The question asked when the destination is missing, naming only the
+    cities a goal can be planned for today (never a hard-coded list)."""
+    cities = ", ".join(option.city for option in covered_routes(snapshot).destinations)
+    return (
+        f"Which destination city? Supported today: {cities}."
+        if cities
+        else ("Which destination city?")
+    )
+
+
 def covered_routes(snapshot: CatalogSnapshot) -> RouteCoverage:
     """Every (region pair → cabins) with a SAVER chart row, and the listed
     cities whose region takes part in one. Pure; sorted for determinism."""
@@ -154,7 +168,7 @@ def resolve_goal(
     destination_region = _region(intent.destination_city)
     if destination_region is None:
         missing.append("destination_city")
-        questions.append("Which destination city? Supported today: Singapore, London, New York.")
+        questions.append(destination_question(snapshot))
 
     cabin = _cabin(intent.cabin_class)
     if cabin is None:

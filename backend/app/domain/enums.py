@@ -178,3 +178,22 @@ class FeeWaiverWindow(StrEnum):
     PRECEDING_CARD_YEAR = "preceding_card_year"
     CURRENT_CARD_YEAR = "current_card_year"
     DAYS_365_BEFORE_FEE_DATE = "days_365_before_fee_date"
+
+
+class WithheldReason(StrEnum):
+    """Why something was left out of a goal plan: the row it rests on is
+    still `needs_verification` (CLAUDE.md → no recommendation is built from
+    unverified rows). Ordered from widest to narrowest.
+
+    CARD — the card row itself (fees, base rate): the card is not used at all
+    TRANSFER — its transfer into the goal's program (link, currency or
+        partner row): the card cannot earn toward this goal
+    EARN_RATE — its earn rate in one spend category: the card is not used
+        for that category; its other categories still count
+    MILESTONE — one of its milestone bonuses: the bonus is not counted
+    """
+
+    CARD = "card"
+    TRANSFER = "transfer"
+    EARN_RATE = "earn_rate"
+    MILESTONE = "milestone"

@@ -35,7 +35,11 @@ from app.domain import (
     ClarificationRequest,
     ParsedGoalIntent,
 )
-from app.knowledge.goal_resolution import CITY_TO_REGION
+from app.knowledge.goal_resolution import (
+    CITY_TO_REGION,
+    covered_routes,
+    destination_question,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +54,6 @@ _SCOPE_CONFIDENCE_FLOOR = 0.25  # below this AND no usable field ⇒ out of scop
 
 _QUESTIONS = {
     "origin_city": "Which city will you fly from?",
-    "destination_city": "Which destination city? Supported today: Singapore, London, New York.",
     "cabin_class": "Which cabin — economy, premium economy, business or first?",
     "timeline_months": "By when do you want to fly (in months from now)?",
     "num_passengers": "How many passengers?",
@@ -74,7 +77,7 @@ async def extract_intent(
     timeout_seconds: float = 10.0,
 ) -> ParsedGoalIntent | ClarificationRequest | ScopeRefusal:
     if model is None:
-        return _ask_for_everything()
+        return _ask_for_everything(snapshot)
 
     try:
         # Hard per-call budget (same rationale as narration/education): the
@@ -94,16 +97,16 @@ async def extract_intent(
             "intent extraction LLM call exceeded %.1fs; falling back to clarification",
             timeout_seconds,
         )
-        return _ask_for_everything()
+        return _ask_for_everything(snapshot)
     except Exception:
         logger.warning("intent extraction LLM call failed; falling back to clarification")
-        return _ask_for_everything()
+        return _ask_for_everything(snapshot)
 
-    return _revalidate(proposal, profile_city)
+    return _revalidate(proposal, profile_city, snapshot)
 
 
 def _revalidate(
-    proposal: ParsedGoalIntent, profile_city: str | None
+    proposal: ParsedGoalIntent, profile_city: str | None, snapshot: CatalogSnapshot
 ) -> ParsedGoalIntent | ClarificationRequest | ScopeRefusal:
     """Re-check every proposed field against the catalog vocabulary. The LLM's
     confidence buys nothing here — only vocabulary membership does."""
@@ -132,14 +135,14 @@ def _revalidate(
         return ScopeRefusal(
             message=(
                 "That doesn't look like a supported travel goal yet. OptiMiles plans "
-                "flights to Singapore, London or New York using Indian credit-card "
+                f"flights to {_cities(snapshot)} using Indian credit-card "
                 "rewards — tell me where and when you'd like to fly."
             )
         )
 
     if missing:
         return ClarificationRequest(
-            questions=tuple(_QUESTIONS[field] for field in missing),
+            questions=tuple(_question(field, snapshot) for field in missing),
             missing_fields=missing,
         )
 
@@ -155,11 +158,30 @@ def _revalidate(
     )
 
 
-def _ask_for_everything() -> ClarificationRequest:
+def _ask_for_everything(snapshot: CatalogSnapshot) -> ClarificationRequest:
     return ClarificationRequest(
-        questions=tuple(_QUESTIONS[field] for field in _ALL_FIELDS),
+        questions=tuple(_question(field, snapshot) for field in _ALL_FIELDS),
         missing_fields=_ALL_FIELDS,
     )
+
+
+def _question(field: str, snapshot: CatalogSnapshot) -> str:
+    # The destination question names the covered cities, read from the catalog.
+    if field == "destination_city":
+        return destination_question(snapshot)
+    return _QUESTIONS[field]
+
+
+def _destinations(snapshot: CatalogSnapshot) -> list[str]:
+    return [option.city for option in covered_routes(snapshot).destinations]
+
+
+def _cities(snapshot: CatalogSnapshot) -> str:
+    """ "Singapore", "Singapore or London", "A, B or C"."""
+    cities = _destinations(snapshot)
+    if len(cities) <= 1:
+        return "".join(cities) or "the routes we cover"
+    return f"{', '.join(cities[:-1])} or {cities[-1]}"
 
 
 def _known_city(city: str | None) -> str | None:
@@ -196,9 +218,7 @@ def _instructions() -> str:
 
 
 def _prompt(text: str, snapshot: CatalogSnapshot) -> str:
-    destinations = sorted(
-        {city.title() for city, region in CITY_TO_REGION.items() if region != "India"}
-    )
+    destinations = _destinations(snapshot)
     cabins = [cabin.value.replace("_", " ") for cabin in CabinClass]
     # Airline program NAMES only (for program_hint normalization) — no ratios.
     programs = sorted(

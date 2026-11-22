@@ -189,6 +189,24 @@ export type Narration = {
   model_version: string;
 };
 
+/** Something a goal plan left out because it rests on an unverified catalog
+ * row. Names only — the figure is never sent (decision log
+ * 2026-11-22-goal-engine-verified-only.md). */
+export type WithheldItem = {
+  card_id: string;
+  bank: string;
+  card_name: string;
+  /** false: a card the plan could have suggested adding. */
+  in_wallet: boolean;
+  acquirable: boolean;
+  /** card: not used at all · transfer: can't earn toward this goal's program ·
+   * earn_rate: not used for one category · milestone: a bonus not counted. */
+  reason: "card" | "transfer" | "earn_rate" | "milestone";
+  category_slug: SpendCategorySlug | null;
+  program_id: string | null;
+  program_name: string | null;
+};
+
 export type FinalRecommendation = {
   requirement: RewardRequirement;
   verdict: FeasibilityVerdict;
@@ -197,6 +215,8 @@ export type FinalRecommendation = {
   narration: Narration | null;
   risks_and_limitations: string[];
   assumed_flags: string[];
+  /** Absent from a backend older than engine 0.2.0. */
+  withheld?: WithheldItem[];
   catalog_snapshot_version: string;
   engine_version: string;
 };

@@ -28,6 +28,7 @@ from app.config import Settings, get_settings
 from app.domain import CatalogSnapshot
 from app.knowledge.seed_catalog import load_seed_snapshot, load_unverified_ids, provenance_drift
 from app.knowledge.store import load_snapshot
+from app.knowledge.verified import verification_digest
 from app.optimization.ranking import RankingWeights, load_ranking_weights
 
 logger = logging.getLogger(__name__)
@@ -153,8 +154,7 @@ def tier_digest(unverified_ids: frozenset[UUID]) -> str:
     Cached per distinct set — in production that is once per process, since
     `get_unverified_ids` is itself process-cached.
     """
-    joined = ",".join(sorted(str(row_id) for row_id in unverified_ids))
-    return hashlib.sha256(joined.encode()).hexdigest()[:8]
+    return verification_digest(unverified_ids)
 
 
 @lru_cache

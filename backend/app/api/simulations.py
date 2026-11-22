@@ -9,12 +9,12 @@ three consumers"). `/simulations/probe` is the wizard's silent early
 feasibility check (guided-flow decision 5): Stages 1–6 only, sub-second.
 """
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends
 
 from app.ai_reasoning.model import ChatModel
-from app.api.deps import get_config, get_model, get_snapshot, get_weights
+from app.api.deps import get_config, get_model, get_snapshot, get_unverified_ids, get_weights
 from app.api.ratelimit import RateLimiter, limit_dependency
 from app.api.recommend import run_and_respond
 from app.api.schemas import (
@@ -48,13 +48,21 @@ probe_limit = limit_dependency(probe_limiter)
 async def simulate_goal(
     request: RecommendationRequest,
     snapshot: CatalogSnapshot = Depends(get_snapshot),
+    unverified_ids: frozenset[UUID] = Depends(get_unverified_ids),
     weights: RankingWeights = Depends(get_weights),
     model: ChatModel | None = Depends(get_model),
     settings: Settings = Depends(get_config),
     _: None = Depends(simulate_limit),
 ) -> RecommendationResponse:
     return await run_and_respond(
-        request, snapshot, weights, model, settings, user_id=uuid4(), persist=False
+        request,
+        snapshot,
+        weights,
+        model,
+        settings,
+        unverified_ids=unverified_ids,
+        user_id=uuid4(),
+        persist=False,
     )
 
 
@@ -62,6 +70,7 @@ async def simulate_goal(
 async def probe_feasibility(
     request: RecommendationRequest,
     snapshot: CatalogSnapshot = Depends(get_snapshot),
+    unverified_ids: frozenset[UUID] = Depends(get_unverified_ids),
     model: ChatModel | None = Depends(get_model),
     settings: Settings = Depends(get_config),
     _: None = Depends(probe_limit),
@@ -77,6 +86,7 @@ async def probe_feasibility(
         text=request.text,
         intent=request.intent,
         snapshot=snapshot,
+        unverified_ids=unverified_ids,
         buffer_pct=settings.requirement_buffer_pct,
         user_id=uuid4(),
         wallet=request.wallet_cards(),

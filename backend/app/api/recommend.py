@@ -39,6 +39,7 @@ async def run_and_respond(
     model: ChatModel | None,
     settings: Settings,
     *,
+    unverified_ids: frozenset[UUID],
     user_id: UUID,
     persist: bool,
 ) -> RecommendationResponse:
@@ -48,6 +49,7 @@ async def run_and_respond(
         text=request.text,
         intent=request.intent,
         snapshot=snapshot,
+        unverified_ids=unverified_ids,
         weights=weights,
         buffer_pct=settings.requirement_buffer_pct,
         user_id=user_id,

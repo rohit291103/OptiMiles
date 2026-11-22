@@ -68,14 +68,15 @@ def test_rejects_ratio_outside_sane_bounds(snapshot: CatalogSnapshot) -> None:
 
 
 def test_rejects_missing_mvp_route_coverage(snapshot: CatalogSnapshot) -> None:
-    """KrisFlyer chart must cover India → {Southeast Asia, Europe, North America}
-    × business (the 3 MVP routes)."""
+    """KrisFlyer chart must cover India → Southeast Asia × business. (Europe
+    and North America were required until their rows were removed,
+    2026-11-22.)"""
     charts = tuple(
         chart
         for chart in snapshot.award_charts
-        if not (chart.destination_region == "Europe" and chart.cabin_class == "business")
+        if not (chart.destination_region == "Southeast Asia" and chart.cabin_class == "business")
     )
-    with pytest.raises(CatalogValidationError, match="Europe"):
+    with pytest.raises(CatalogValidationError, match="Southeast Asia"):
         validate_catalog(snapshot.model_copy(update={"award_charts": charts}))
 
 

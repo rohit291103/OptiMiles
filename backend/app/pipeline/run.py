@@ -34,6 +34,7 @@ entry points in order and shapes their outputs. Persistence is the caller's job
 needs no database.
 """
 
+from collections.abc import Set
 from datetime import date
 from uuid import UUID, uuid4
 
@@ -59,6 +60,7 @@ from app.domain import (
 )
 from app.knowledge.goal_resolution import resolve_goal
 from app.knowledge.requirements import estimate_requirement
+from app.knowledge.verified import verified_snapshot, withheld_for_goal
 from app.optimization.feasibility import assess_feasibility
 from app.optimization.ranking import (
     RankingWeights,
@@ -126,6 +128,7 @@ async def run_goal_pipeline(
     text: str | None,
     intent: ParsedGoalIntent | None,
     snapshot: CatalogSnapshot,
+    unverified_ids: Set[UUID],
     weights: RankingWeights,
     buffer_pct: float,
     user_id: UUID,
@@ -150,6 +153,7 @@ async def run_goal_pipeline(
         text=text,
         intent=intent,
         snapshot=snapshot,
+        unverified_ids=unverified_ids,
         buffer_pct=buffer_pct,
         user_id=user_id,
         wallet=wallet,
@@ -171,6 +175,7 @@ async def run_feasibility_probe(
     text: str | None,
     intent: ParsedGoalIntent | None,
     snapshot: CatalogSnapshot,
+    unverified_ids: Set[UUID],
     buffer_pct: float,
     user_id: UUID,
     wallet: tuple[WalletCard, ...] = (),
@@ -192,6 +197,7 @@ async def run_feasibility_probe(
         text=text,
         intent=intent,
         snapshot=snapshot,
+        unverified_ids=unverified_ids,
         buffer_pct=buffer_pct,
         user_id=user_id,
         wallet=wallet,
@@ -222,6 +228,7 @@ async def _prepare_context(
     text: str | None,
     intent: ParsedGoalIntent | None,
     snapshot: CatalogSnapshot,
+    unverified_ids: Set[UUID],
     buffer_pct: float,
     user_id: UUID,
     wallet: tuple[WalletCard, ...],
@@ -235,7 +242,14 @@ async def _prepare_context(
     tuple[PlanningContext, ParsedGoalIntent] | ClarificationNeeded | RouteUnsupported | ScopeRefused
 ):
     """Stages 1–4, shared by Flow A and the feasibility probe: intent →
-    resolution → requirement → PlanningContext, or the honest early exit."""
+    resolution → requirement → PlanningContext, or the honest early exit.
+
+    Every stage from here on sees only the VERIFIED view of the catalog
+    (`knowledge/verified.py`; CLAUDE.md: no recommendation is built from
+    unverified rows). A route whose award chart is unverified is therefore
+    not covered, and the context records what else was left out."""
+    catalog = snapshot
+    snapshot = verified_snapshot(catalog, unverified_ids)
     # Stage 1 — Intent Extraction & Clarification (AI edge, or skipped).
     if intent is None:
         if text is None:
@@ -259,17 +273,28 @@ async def _prepare_context(
     requirement = estimate_requirement(goal, snapshot, buffer_pct)
 
     # Stage 4 — Planning Context assembly (defaults flagged assumed).
+    # A held card withheld outright (its card row is unverified) leaves the
+    # wallet too: the view has no rows to price it, or its balance, with.
+    # It is still named, from the full wallet, in `withheld`.
+    withheld_cards = {card.id for card in catalog.cards} - {card.id for card in snapshot.cards}
     context = assemble_context(
         goal,
         requirement,
         snapshot,
-        wallet=wallet,
+        wallet=tuple(card for card in wallet if card.card_id not in withheld_cards),
         spend_profile=spend_profile,
         total_spend_inr=total_spend_inr,
         constraints=constraints,
         today=today,
     )
-    return context, intent
+    withheld = withheld_for_goal(
+        catalog,
+        unverified_ids,
+        target_program_id=requirement.target_program_id,
+        wallet=wallet,
+        categories=(item.category_slug for item in context.spend_profile.items),
+    )
+    return context.model_copy(update={"withheld": withheld}), intent
 
 
 async def run_from_context(

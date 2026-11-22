@@ -19,6 +19,13 @@ the MVP catalog cannot ground (no cash-price data). Fees stay explicit on
 scores them in the cost dimension. Nothing is hidden — it is just not
 laundered into a rate it can't honestly join.
 
+Verified only (decision log 2026-11-22-goal-engine-verified-only.md): the
+context's snapshot is already the verified view, so withheld cards, links and
+milestones are simply absent. A withheld category RULE needs one more step:
+with its rule gone, the lookup below would fall back to the card's default
+rate, which is not what the card earns there. So the pairs named EARN_RATE in
+`context.withheld` are skipped, not repriced.
+
 Pure function of PlanningContext: no DB, no clock, no randomness. Output
 order is deterministic (cards sorted by id, categories by profile order).
 """
@@ -37,6 +44,7 @@ from app.domain import (
     RewardOpportunity,
     SpendCategory,
     TransferPath,
+    WithheldReason,
 )
 from app.valuation.transfer_math import blended_earn_rate, miles_per_100
 
@@ -57,6 +65,12 @@ def enumerate_opportunities(context: PlanningContext) -> OpportunitySet:
         rules_by_card.setdefault(category_rule.card_id, {})[category_rule.category_slug] = (
             category_rule
         )
+
+    withheld_earn = {
+        (item.card_id, item.category_slug)
+        for item in context.withheld
+        if item.reason is WithheldReason.EARN_RATE
+    }
 
     opportunities: list[RewardOpportunity] = []
     aggregates: list[CardAggregates] = []
@@ -80,6 +94,8 @@ def enumerate_opportunities(context: PlanningContext) -> OpportunitySet:
         card_rules = rules_by_card.get(card.id, {})
 
         for item in context.spend_profile.items:
+            if (card.id, item.category_slug) in withheld_earn:
+                continue  # its rate here is unverified — never the default instead
             notes: list[str] = []
             rule = card_rules.get(item.category_slug)
             if rule is None:

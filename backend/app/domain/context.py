@@ -10,8 +10,44 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.catalog import CatalogSnapshot
-from app.domain.enums import SpendCategory
+from app.domain.enums import SpendCategory, WithheldReason
 from app.domain.goal import RewardRequirement, TravelGoal
+
+
+class WithheldItem(BaseModel):
+    """Something a goal plan left out because it rests on an unverified row.
+
+    Names only. The figure itself is never carried: an unverified number is
+    removed, not shown with a label (decision logs
+    2026-11-17-best-card-verified-only.md and 2026-11-22-goal-engine-verified-only.md).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    card_id: UUID
+    bank: str
+    card_name: str
+    in_wallet: bool = Field(description="False: a card the plan could have suggested adding")
+    acquirable: bool = Field(
+        default=True, description="Can be applied for today; decides whether it is named"
+    )
+    reason: WithheldReason
+    category_slug: SpendCategory | None = Field(
+        default=None, description="Set for EARN_RATE: the one category not used"
+    )
+    program_id: UUID | None = Field(default=None, description="Set for TRANSFER")
+    program_name: str | None = None
+
+    def sort_key(self) -> tuple[bool, str, str, int, str, str]:
+        """Held cards first, then by name; input order never shows through."""
+        return (
+            not self.in_wallet,
+            self.card_name,
+            str(self.card_id),
+            list(WithheldReason).index(self.reason),
+            self.category_slug.value if self.category_slug else "",
+            self.program_name or "",
+        )
 
 
 class WalletCard(BaseModel):
@@ -69,3 +105,10 @@ class PlanningContext(BaseModel):
     spend_profile: SpendProfile
     horizon_months: int = Field(gt=0, description="Months until goal.target_date")
     constraints: ConstraintSet = ConstraintSet()
+    withheld: tuple[WithheldItem, ...] = Field(
+        default=(),
+        description="What the verified view left out of this goal's search space "
+        "(`knowledge/verified.py`). `snapshot` is already that view; Stage 5 reads "
+        "the EARN_RATE entries so a withheld category never falls back to the default "
+        "rate.",
+    )

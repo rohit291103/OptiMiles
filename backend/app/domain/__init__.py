@@ -38,6 +38,7 @@ from app.domain.context import (
     SpendProfile,
     SpendProfileItem,
     WalletCard,
+    WithheldItem,
 )
 from app.domain.enums import (
     AllowancePeriod,
@@ -57,6 +58,7 @@ from app.domain.enums import (
     SpendCategory,
     StrategyArchetype,
     ThresholdComparison,
+    WithheldReason,
 )
 from app.domain.feasibility import AdjustmentOption, FeasibilityVerdict, PortfolioAssessment
 from app.domain.goal import RewardRequirement, TravelGoal
@@ -150,4 +152,6 @@ __all__ = [
     "UncountableAllowance",
     "UnsupportedRoute",
     "WalletCard",
+    "WithheldItem",
+    "WithheldReason",
 ]

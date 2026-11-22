@@ -159,11 +159,12 @@ def test_catalog_routes_lists_only_priceable_combinations(client: TestClient) ->
     assert response.status_code == 200
     body = response.json()
     assert body["catalog_snapshot_version"]
-    assert {d["city"] for d in body["destinations"]} == {"Singapore", "London", "New York"}
+    # London / New York: chart rows removed 2026-11-22 (unverifiable), so hidden.
+    assert {d["city"] for d in body["destinations"]} == {"Singapore"}
     assert "Mumbai" in {o["city"] for o in body["origins"]}
     routes = {(r["origin_region"], r["destination_region"]): r["cabins"] for r in body["routes"]}
     assert routes[("India", "Southeast Asia")] == ["economy", "business", "first"]
-    assert routes[("India", "Europe")] == ["business"]
+    assert ("India", "Europe") not in routes
     # No program name: the user hasn't chosen one (CLAUDE.md, never assume).
     assert "KrisFlyer" not in response.text
 
@@ -487,3 +488,55 @@ def test_cors_rejects_unconfigured_origin(client: TestClient) -> None:
     # The request still succeeds server-side (CORS is a browser enforcement),
     # but the middleware must not bless the foreign origin.
     assert "access-control-allow-origin" not in response.headers
+
+
+# ── Verified only (Week 47 Session 3) ────────────────────────────────────
+
+
+def _sea_chart(snapshot: CatalogSnapshot, cabin: str):
+    return next(
+        a.id
+        for a in snapshot.award_charts
+        if a.destination_region == "Southeast Asia" and a.cabin_class == cabin
+    )
+
+
+def test_simulation_names_what_the_plan_left_out(client: TestClient) -> None:
+    """The real seed flags reach the goal engine through the API: a held
+    Magnus for Burgundy (card row unverified) is named, with no figure."""
+    body = _feasible_body()
+    body["wallet"].append(
+        {"card_id": str(seed_id("card", "axis-magnus-burgundy")), "current_points_balance": 0}
+    )
+    resp = client.post("/v1/simulations", json=body).json()
+    assert resp["kind"] == "recommendation"
+    withheld = resp["recommendation"]["withheld"]
+    assert {(w["card_name"], w["reason"], w["in_wallet"]) for w in withheld} >= {
+        ("Magnus for Burgundy", "card", True)
+    }
+    assert resp["recommendation"]["engine_version"] == "0.2.0"
+
+
+def test_an_unverified_chart_route_is_refused_and_hidden(
+    client: TestClient, snapshot: CatalogSnapshot
+) -> None:
+    """A route whose award chart is unverified is not covered: the goal is
+    refused, and the goal form's route list does not offer it."""
+    flagged = deps.get_unverified_ids() | {_sea_chart(snapshot, "business")}
+    client.app.dependency_overrides[deps.get_unverified_ids] = lambda: flagged
+
+    resp = client.post("/v1/simulations", json=_feasible_body()).json()
+    assert resp["kind"] == "unsupported_route"
+
+    routes = client.get("/v1/catalog/routes").json()["routes"]
+    cabins = {(r["origin_region"], r["destination_region"]): r["cabins"] for r in routes}
+    assert cabins[("India", "Southeast Asia")] == ["economy", "first"]
+
+
+def test_routes_etag_changes_with_the_verification_tier(
+    client: TestClient, snapshot: CatalogSnapshot
+) -> None:
+    before = client.get("/v1/catalog/routes").headers["ETag"]
+    flagged = deps.get_unverified_ids() | {_sea_chart(snapshot, "first")}
+    client.app.dependency_overrides[deps.get_unverified_ids] = lambda: flagged
+    assert client.get("/v1/catalog/routes").headers["ETag"] != before

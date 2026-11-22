@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { FinalRecommendation, SimulateResponse } from "@/lib/api";
 import { StrategyDetail } from "@/components/strategy-detail";
-import { AdjustmentMenu, FinePrint, VerdictHero } from "@/components/strategy-story";
+import { AdjustmentMenu, FinePrint, LeftOut, VerdictHero } from "@/components/strategy-story";
 
 /**
  * The wizard's final-step result rendering: the response union → the full
@@ -117,6 +117,7 @@ function RecommendationView({
         narrationSummary={narration?.summary}
       />
       <AdjustmentMenu options={verdict.adjustment_options} />
+      <LeftOut items={rec.withheld} />
       <FinePrint snapshotVersion={rec.catalog_snapshot_version} engineVersion={rec.engine_version} />
     </div>
   );

@@ -7,6 +7,7 @@ import {
   AdjustmentMenu,
   ExtraCardAsk,
   FinePrint,
+  LeftOut,
   NextSteps,
   StrategyPlanTabs,
   VerdictHero,
@@ -163,6 +164,7 @@ export function StrategyDetail({
             <NextSteps items={rec.narration?.action_items ?? []} />
           </>
         )}
+        <LeftOut items={rec.withheld} />
         <FinePrint
           snapshotVersion={rec.catalog_snapshot_version}
           engineVersion={rec.engine_version}
@@ -212,6 +214,7 @@ export function StrategyDetail({
         }
       />
       <NextSteps items={rec.narration?.action_items ?? []} />
+      <LeftOut items={rec.withheld} />
       <FinePrint
         snapshotVersion={rec.catalog_snapshot_version}
         engineVersion={rec.engine_version}

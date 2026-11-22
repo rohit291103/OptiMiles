@@ -28,7 +28,8 @@ from app.domain import (
     WalletCard,
 )
 from app.domain.enums import SpendCategory
-from app.knowledge.seed_catalog import seed_id
+from app.knowledge.seed_catalog import load_unverified_ids, seed_id
+from app.knowledge.verified import verification_digest
 from app.optimization.ranking import load_ranking_weights
 from app.pipeline.run import (
     ClarificationNeeded,
@@ -44,6 +45,8 @@ from tests.unit.pipeline.helpers import FakeChatModel, make_goal
 TODAY = date(2026, 7, 4)
 WEIGHTS = load_ranking_weights(Path("config/ranking-weights-v1.yaml"))
 WEIGHTS_V2 = load_ranking_weights(Path("config/ranking-weights-v2.yaml"))
+# The production path: the pipeline always runs on the verified view.
+FLAGS = load_unverified_ids(Path("seeds/catalog"))
 
 # A wallet + spend that comfortably clears the SEA-business target, so the
 # feasible path is exercised deterministically.
@@ -73,6 +76,7 @@ async def _run_text(
         text=text or None,
         intent=intent,
         snapshot=snapshot,
+        unverified_ids=FLAGS,
         weights=WEIGHTS,
         buffer_pct=5.0,
         user_id=user_id or uuid4(),
@@ -109,8 +113,9 @@ async def test_end_to_end_feasible_from_pre_resolved_intent(
     assert result.recommended is not None
     assert result.narration is not None
     assert result.narration.model_version == "template-fallback"
-    # Lineage stamped (D-2).
-    assert result.catalog_snapshot_version == snapshot.version
+    # Lineage stamped (D-2): the catalog AND the verification flags it was
+    # planned under (decision log 2026-11-22-goal-engine-verified-only.md).
+    assert result.catalog_snapshot_version == f"{snapshot.version}+v{verification_digest(FLAGS)}"
     assert result.engine_version
     # Narration numbers all trace to the plan (real numbers ship w/o an LLM).
     assert str(result.recommended.simulation.miles_at_target_date) or True
@@ -224,6 +229,7 @@ async def _probe(
         text=None,
         intent=intent or _complete_intent(),
         snapshot=snapshot,
+        unverified_ids=FLAGS,
         buffer_pct=5.0,
         user_id=uuid4(),
         wallet=wallet,
@@ -243,7 +249,7 @@ async def test_probe_feasible_returns_verdict_only(snapshot: CatalogSnapshot) ->
     assert result.verdict.feasible is True
     assert result.miles_required_total > 0
     assert result.horizon_months == 8
-    assert result.catalog_snapshot_version == snapshot.version
+    assert result.catalog_snapshot_version == f"{snapshot.version}+v{verification_digest(FLAGS)}"
 
 
 async def test_probe_hopeless_goal_ships_adjustment_menu(
@@ -351,6 +357,7 @@ async def test_wallet_infeasible_run_presents_labeled_acquisition_pair(
         text=None,
         intent=twelve_months,
         snapshot=snapshot,
+        unverified_ids=FLAGS,
         weights=WEIGHTS_V2,
         buffer_pct=5.0,
         user_id=uuid4(),
@@ -388,6 +395,7 @@ async def test_feasible_wallet_run_has_no_acquisition_labels(
         text=None,
         intent=_complete_intent(),
         snapshot=snapshot,
+        unverified_ids=FLAGS,
         weights=WEIGHTS_V2,
         buffer_pct=5.0,
         user_id=uuid4(),

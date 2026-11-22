@@ -18,7 +18,13 @@ from pydantic import BaseModel
 
 from app.ai_reasoning.education import EducationFacts, narrate_education
 from app.ai_reasoning.model import ChatModel
-from app.api.deps import get_model, get_snapshot, payload_digest
+from app.api.deps import (
+    get_model,
+    get_snapshot,
+    get_unverified_ids,
+    payload_digest,
+    tier_digest,
+)
 from app.api.schemas import CardSummary, CatalogCardsResponse
 from app.domain import CatalogSnapshot
 from app.knowledge import goal_resolution
@@ -29,6 +35,7 @@ from app.knowledge.education import (
     wallet_education,
 )
 from app.knowledge.goal_resolution import CityOption, RouteCabins, covered_routes
+from app.knowledge.verified import verified_snapshot
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
@@ -86,13 +93,16 @@ async def list_routes(
     request: Request,
     response: Response,
     snapshot: CatalogSnapshot = Depends(get_snapshot),
+    unverified_ids: frozenset[UUID] = Depends(get_unverified_ids),
 ) -> CatalogRoutesResponse | Response:
-    # Pure function of the snapshot, so the snapshot version is the ETag (as /cards).
-    etag = f'"{snapshot.version}-{ROUTES_DIGEST}"'
+    # Only routes the goal engine will accept: it plans over the verified view,
+    # so a route whose award chart is unverified is not offered (decision log
+    # 2026-11-22-goal-engine-verified-only.md). The tier is part of the ETag.
+    etag = f'"{snapshot.version}-{tier_digest(unverified_ids)}-{ROUTES_DIGEST}"'
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": etag})
     response.headers["ETag"] = etag
-    coverage = covered_routes(snapshot)
+    coverage = covered_routes(verified_snapshot(snapshot, unverified_ids))
     return CatalogRoutesResponse(
         catalog_snapshot_version=snapshot.version,
         origins=coverage.origins,

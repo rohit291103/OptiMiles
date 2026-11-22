@@ -13,11 +13,10 @@ _RATIO_BEST = Fraction(1, 4)  # 1 point → 4 miles
 _RATIO_WORST = Fraction(5, 1)  # 5 points → 1 mile
 
 _PRIMARY_PROGRAM = "KrisFlyer"
-_MVP_BUSINESS_ROUTES = (
-    ("India", "Southeast Asia"),
-    ("India", "Europe"),
-    ("India", "North America"),
-)
+# India → Europe / North America were required here until 2026-11-22, when
+# their unverifiable chart rows were removed (decision log
+# 2026-11-22-goal-engine-verified-only.md). Add a route back with its row.
+_MVP_BUSINESS_ROUTES = (("India", "Southeast Asia"),)
 
 
 class CatalogValidationError(Exception):

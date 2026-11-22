@@ -17,7 +17,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.ai_reasoning.intent import ScopeRefusal, extract_intent
 from app.ai_reasoning.model import ChatModel
 from app.api.auth import require_user
-from app.api.deps import get_config, get_engine, get_model, get_snapshot, get_weights
+from app.api.deps import (
+    get_config,
+    get_engine,
+    get_model,
+    get_snapshot,
+    get_unverified_ids,
+    get_weights,
+)
 from app.api.recommend import run_and_respond
 from app.api.schemas import (
     ParseGoalRequest,
@@ -39,6 +46,7 @@ from app.api.schemas import (
 )
 from app.config import Settings
 from app.domain import CatalogSnapshot, ClarificationRequest
+from app.knowledge.verified import verified_snapshot
 from app.optimization.ranking import RankingWeights
 from app.repositories.results import delete_goal_lineage
 from app.repositories.saved_goals import (
@@ -244,10 +252,16 @@ def detail_from_row(row: SavedGoalDetailRow) -> SavedGoalDetail:
 async def parse_goal(
     request: ParseGoalRequest,
     snapshot: CatalogSnapshot = Depends(get_snapshot),
+    unverified_ids: frozenset[UUID] = Depends(get_unverified_ids),
     model: ChatModel | None = Depends(get_model),
 ) -> ParseGoalResponse:
+    # The verified view, as the pipeline uses: the cities it names are the
+    # ones a goal can actually be planned for.
     proposal = await extract_intent(
-        request.text, snapshot, model=model, profile_city=request.profile_city
+        request.text,
+        verified_snapshot(snapshot, unverified_ids),
+        model=model,
+        profile_city=request.profile_city,
     )
     if isinstance(proposal, ClarificationRequest):
         return ParseGoalResponse(kind="clarification", clarification=proposal)
@@ -260,6 +274,7 @@ async def parse_goal(
 async def recommend(
     request: RecommendationRequest,
     snapshot: CatalogSnapshot = Depends(get_snapshot),
+    unverified_ids: frozenset[UUID] = Depends(get_unverified_ids),
     weights: RankingWeights = Depends(get_weights),
     model: ChatModel | None = Depends(get_model),
     settings: Settings = Depends(get_config),
@@ -272,7 +287,14 @@ async def recommend(
     the lineage chain under their verified id.
     """
     return await run_and_respond(
-        request, snapshot, weights, model, settings, user_id=uuid4(), persist=False
+        request,
+        snapshot,
+        weights,
+        model,
+        settings,
+        unverified_ids=unverified_ids,
+        user_id=uuid4(),
+        persist=False,
     )
 
 
@@ -281,6 +303,7 @@ async def recommend_and_save(
     request: RecommendationRequest,
     user_id: UUID = Depends(require_user),
     snapshot: CatalogSnapshot = Depends(get_snapshot),
+    unverified_ids: frozenset[UUID] = Depends(get_unverified_ids),
     weights: RankingWeights = Depends(get_weights),
     model: ChatModel | None = Depends(get_model),
     settings: Settings = Depends(get_config),
@@ -293,5 +316,12 @@ async def recommend_and_save(
     `persist_recommendation` precondition (a `users → auth.users`-backed id).
     """
     return await run_and_respond(
-        request, snapshot, weights, model, settings, user_id=user_id, persist=True
+        request,
+        snapshot,
+        weights,
+        model,
+        settings,
+        unverified_ids=unverified_ids,
+        user_id=user_id,
+        persist=True,
     )

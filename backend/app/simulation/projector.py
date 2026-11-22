@@ -176,6 +176,11 @@ def simulate(strategy: CandidateStrategy, context: PlanningContext) -> Simulatio
             worst_utilization: Decimal | None = None
             month_spend = 0
             for category, spend_inr in routed:
+                # The default fallback is safe only because routing comes from
+                # Stage 5 opportunities, which skip categories whose rule was
+                # withheld as unverified (`context.withheld`, EARN_RATE). Route
+                # a (card, category) without an opportunity and this would
+                # price a withheld category at the default rate.
                 rule = card_rules.get(category) or card_rules.get(SpendCategory.DEFAULT)
                 if rule is None:
                     raise ValueError(

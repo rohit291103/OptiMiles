@@ -245,3 +245,44 @@ def test_golden_dcb_shares_infinia_currency_blend(snapshot: CatalogSnapshot) -> 
     opp = _find(enumerate_opportunities(context), "hdfc-diners-black", SpendCategory.TRAVEL)
     assert opp.earn_rate == Decimal("8.3250")
     assert opp.effective_miles_per_100inr == Decimal("8.3250")
+
+
+# ── Verified only (Week 47 Session 3) ────────────────────────────────────
+
+
+def test_a_withheld_earn_rate_does_not_fall_back_to_the_default(
+    snapshot: CatalogSnapshot,
+) -> None:
+    """TravelOne's travel rule is unverified. The verified view drops the
+    rule, and without the withheld entry Stage 5 would price travel at the
+    card's default rate, a figure nobody published for travel. It must skip
+    the pair instead, while TravelOne's verified dining rate stays."""
+    from app.domain.context import WithheldItem
+    from app.domain.enums import WithheldReason
+    from app.knowledge.verified import verified_snapshot
+
+    travel_rule = next(
+        r.id
+        for r in snapshot.category_rules
+        if r.card_id == seed_id("card", "hsbc-travelone")
+        and r.category_slug == SpendCategory.TRAVEL
+    )
+    view = verified_snapshot(snapshot, frozenset({travel_rule}))
+    context = _context(view, wallet_slugs=("hsbc-travelone",)).model_copy(
+        update={
+            "withheld": (
+                WithheldItem(
+                    card_id=seed_id("card", "hsbc-travelone"),
+                    bank="HSBC",
+                    card_name="TravelOne",
+                    in_wallet=True,
+                    reason=WithheldReason.EARN_RATE,
+                    category_slug=SpendCategory.TRAVEL,
+                ),
+            )
+        }
+    )
+    pairs = {(o.card_id, o.category_slug) for o in enumerate_opportunities(context).opportunities}
+    travelone = seed_id("card", "hsbc-travelone")
+    assert (travelone, SpendCategory.TRAVEL) not in pairs
+    assert (travelone, SpendCategory.DINING) in pairs

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import type { AllocationDetail, ScoreBreakdown } from "@/lib/api";
+import type { AllocationDetail, ScoreBreakdown, WithheldItem } from "@/lib/api";
 
 /**
  * The strategy narrative — shared by the live simulator (strategy-detail.tsx)
@@ -1352,6 +1352,86 @@ export function NextSteps({
       </ul>
     </section>
   );
+}
+
+/** What the plan left out as unverified — names only, never a figure.
+ * Held cards first; then cards the plan could have suggested adding. */
+export function LeftOut({ items }: { items?: WithheldItem[] | null }) {
+  if (!items || items.length === 0) return null;
+
+  type Entry = {
+    item: WithheldItem;
+    reasons: Set<WithheldItem["reason"]>;
+    categories: Set<string>;
+    programs: Set<string>;
+  };
+  const byCard = new Map<string, Entry>();
+  for (const w of items) {
+    const entry = byCard.get(w.card_id) ?? {
+      item: w,
+      reasons: new Set(),
+      categories: new Set(),
+      programs: new Set(),
+    };
+    entry.reasons.add(w.reason);
+    if (w.category_slug) entry.categories.add(categoryLabel(w.category_slug).toLowerCase());
+    if (w.program_name) entry.programs.add(w.program_name.replace(/^ALL - /, ""));
+    byCard.set(w.card_id, entry);
+  }
+  const entries = [...byCard.values()];
+  const held = entries.filter((e) => e.item.in_wallet);
+  // The API only sends cards that can be applied for; filter anyway.
+  const notHeld = entries.filter((e) => !e.item.in_wallet && e.item.acquirable);
+  if (held.length === 0 && notHeld.length === 0) return null;
+
+  const why = (e: Entry): string => {
+    if (e.reasons.has("card")) return "not used: its fees and earn rates aren't verified yet";
+    if (e.reasons.has("transfer")) {
+      const [program] = e.programs;
+      return `not used: its transfer to ${program ?? "this program"} isn't verified yet`;
+    }
+    const parts: string[] = [];
+    if (e.reasons.has("earn_rate")) {
+      const where = e.categories.size > 0 ? joinWords([...e.categories]) : "some spend categories";
+      parts.push(`not used for ${where}: that earn rate isn't verified yet`);
+    }
+    if (e.reasons.has("milestone")) parts.push("a milestone bonus isn't counted (not verified yet)");
+    return parts.join("; ");
+  };
+
+  return (
+    <section className="rounded-xl border border-hairline px-4 py-3 text-sm">
+      <h3 className="font-medium text-foreground">Left out of this plan</h3>
+      <p className="mt-1 text-muted-foreground">
+        We only plan with figures we&apos;ve verified. These aren&apos;t verified yet,
+        so they&apos;re left out — this plan is the best of what we could check.
+      </p>
+      {held.length > 0 && (
+        <ul className="mt-2 space-y-1 text-muted-foreground">
+          {held.map((e) => (
+            <li key={e.item.card_id}>
+              <span className="text-foreground">{`${e.item.bank} ${e.item.card_name}`}</span>
+              {` — ${why(e)}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {notHeld.length > 0 && (
+        <p className="mt-2 text-muted-foreground">
+          {"Not considered as a new card (not verified yet): "}
+          <span className="text-foreground">
+            {joinWords(notHeld.map((e) => `${e.item.bank} ${e.item.card_name}`))}
+          </span>
+          .
+        </p>
+      )}
+    </section>
+  );
+}
+
+function joinWords(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 export function FinePrint({

@@ -17,7 +17,7 @@ def test_loads_full_mvp_catalog(snapshot: CatalogSnapshot) -> None:
     assert len(snapshot.currencies) == 7
     assert len(snapshot.partners) == 4  # +Marriott Bonvoy, +Accor ALL (hotel)
     assert len(snapshot.transfer_links) == 14  # 6 KrisFlyer + 1 Maharaja + 4 Bonvoy + 3 Accor
-    assert len(snapshot.award_charts) == 5
+    assert len(snapshot.award_charts) == 3  # India → Singapore Y/J/F (LON/NYC removed 2026-11-22)
     banks = {card.bank for card in snapshot.cards}
     assert banks == {"HDFC", "HSBC", "Axis", "Amex", "SBI"}
 
