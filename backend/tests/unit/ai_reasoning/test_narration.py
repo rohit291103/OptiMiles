@@ -35,6 +35,7 @@ from app.knowledge.goal_resolution import resolve_goal
 from app.knowledge.requirements import estimate_requirement
 from app.knowledge.seed_catalog import seed_id
 from app.optimization.feasibility import assess_feasibility
+from tests.catalog_variants import burgundy_on_2026_terms
 
 from .conftest import FakeChatModel, always, raises
 
@@ -45,6 +46,12 @@ KRISFLYER = seed_id("partner", "krisflyer")
 
 
 def _context(snapshot: CatalogSnapshot) -> PlanningContext:
+    """The hand-built plan in `_ranked` is Magnus for Burgundy at 5:4 (96,600
+    points → 97,280 miles with the idle Infinia balance), so the context
+    prices Burgundy on those terms (`burgundy_on_2026_terms`) and the real
+    Stage-6 verdict agrees with the plan. At Axis's 2027 5:2 nothing reaches
+    this goal and every test here would narrate the infeasible path instead."""
+    snapshot = burgundy_on_2026_terms(snapshot)
     intent = ParsedGoalIntent(
         origin_city="Hyderabad",
         destination_city="Singapore",
@@ -138,6 +145,13 @@ def _good_narration(model_version: str = "test-model") -> RecommendationNarratio
         comparison_notes="Fastest of the options.",
         model_version=model_version,
     )
+
+
+def test_fixture_verdict_is_feasible(snapshot: CatalogSnapshot) -> None:
+    """Guard for every test below that narrates the feasible path: if the
+    fixture's verdict ever turns infeasible, they would pass while narrating
+    the wrong branch."""
+    assert _verdict(_context(snapshot)).feasible is True
 
 
 # ── LLM disabled / failing → template fallback ────────────────────────────

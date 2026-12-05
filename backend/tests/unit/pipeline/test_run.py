@@ -256,7 +256,7 @@ async def test_probe_hopeless_goal_ships_adjustment_menu(
     snapshot: CatalogSnapshot,
 ) -> None:
     """Hopeless-with-a-fix (2 pax on an Atlas whose transfer cap tops out at
-    60,000 of the 90,000 miles needed, no new cards) → feasible=False plus the
+    15,000 of the 90,000 miles needed, no new cards) → feasible=False plus the
     Stage-6 adjustment menu — the wizard interrupts with this before walking
     the user through education."""
     two_pax = ParsedGoalIntent(

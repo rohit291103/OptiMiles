@@ -59,7 +59,8 @@ def test_two_to_one_rounds_down_not_half_up() -> None:
 
 
 def test_one_to_two_doubles() -> None:
-    """Atlas 1:2 (research §1): each EDGE Mile becomes 2 KrisFlyer miles."""
+    """A 1:2 link — Atlas → KrisFlyer before Axis's 2027 Group A terms (the
+    seed is now 2:1): each point becomes 2 miles."""
     assert points_to_miles(30_000, _link(1, 2)) == 60_000
 
 
@@ -82,7 +83,8 @@ def test_annual_cap_truncates() -> None:
 
 def test_convert_balance_composes_cap_then_ratio() -> None:
     """The bottleneck end-to-end: 35,000 EM → capped 30,000 → 60,000 KrisFlyer
-    miles (the research doc's own worked number)."""
+    miles (the research doc's worked number, at Atlas's pre-2027 1:2; at the
+    seeded 2:1 the same cap yields 15,000)."""
     assert convert_balance(35_000, _link(1, 2, min_transfer=500, max_transfer=30_000)) == 60_000
 
 
@@ -95,8 +97,8 @@ def test_infinia_travel_golden() -> None:
 
 
 def test_atlas_travel_golden() -> None:
-    """Atlas travel 5 EM/₹100 × 1:2 = 10 KrisFlyer miles/₹100 — the best
-    uncapped-rate path in the MVP catalog (capped annually at transfer time)."""
+    """Atlas travel 5 EM/₹100 × 1:2 = 10 KrisFlyer miles/₹100 — Atlas's
+    pre-2027 ratio; at the seeded 2027 2:1 the same rate is 2.50."""
     assert miles_per_100(Decimal("5.00"), _link(1, 2)) == Decimal("10.00")
 
 

@@ -1,5 +1,7 @@
 # /docs/research/indian-travel-rewards-v1.md
 
+> **Axis rows superseded (2026-12-04).** Axis's own notice moves Atlas's Group A transfers to 2 EDGE Miles = 1 partner mile from 1 Jan 2027, so the Atlas "1:2" and the "60,000 KrisFlyer miles a year" bottleneck below no longer hold. Axis facts are tracked in [`coverage/issuers/axis.md`](coverage/issuers/axis.md); this file is kept as the record of what was found in 2026-07.
+
 ## Executive Summary
 This document synthesizes current market data for the Indian premium credit card ecosystem, focusing strictly on Singapore Airlines KrisFlyer business-class optimization. It outlines essential transfer ratios, milestone triggers, and the rigid transfer caps recently introduced into the market that OptiMILES must account for in its MVP.
 

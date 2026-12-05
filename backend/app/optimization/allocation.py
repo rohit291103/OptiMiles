@@ -343,6 +343,10 @@ def claimed_estimate(
         cutoff = context.horizon_months - 1 - _ceil_div(link.processing_days_max, 30)
         if cutoff < 0:
             continue  # horizon too short for this link's processing window
+        # One cap per currency, read from its link to the goal's program. Axis
+        # pools its cap across every Group A partner; that is still exact here
+        # because a plan transfers each currency to that one program only. A
+        # plan that split a currency across programs would need a shared pool.
         cap_remaining = link.max_transfer_points
         for card_id in by_currency[currency_id]:
             spend = monthly_spend.get(card_id, 0)

@@ -18,10 +18,13 @@ from app.api import deps
 from app.domain import CatalogSnapshot
 from app.knowledge.seed_catalog import seed_id
 from app.main import create_app
+from tests.catalog_variants import ATLAS_KF
 
 INFINIA = str(seed_id("card", "hdfc-infinia"))
 REGALIA = str(seed_id("card", "hdfc-regalia-gold"))
 TRAVELONE = str(seed_id("card", "hsbc-travelone"))
+ATLAS = str(seed_id("card", "axis-atlas"))
+BURGUNDY = str(seed_id("card", "axis-magnus-burgundy"))
 SBI = str(seed_id("card", "sbi-cashback"))
 MAHARAJA = str(seed_id("partner", "maharaja-club"))
 KRISFLYER = str(seed_id("partner", "krisflyer"))
@@ -84,9 +87,8 @@ def test_ranks_by_miles_not_points(client: TestClient) -> None:
     """The endpoint-level guard on the central invariant: Regalia earns more
     points than TravelOne and must still rank below it.
 
-    Regalia's currency is still unverified in the seeds, so with the real
-    flags it is withheld from KrisFlyer (next test). This one is about the
-    ranking unit, so it runs with every row treated as verified."""
+    This one is about the ranking unit, not flags, so it runs with every row
+    treated as verified."""
     client.app.dependency_overrides[deps.get_unverified_ids] = lambda: frozenset()
     body = _get(
         client,
@@ -100,23 +102,51 @@ def test_ranks_by_miles_not_points(client: TestClient) -> None:
     assert runner_up["points_earned"] > winner["points_earned"]
 
 
-def test_real_seed_flags_withhold_an_unverified_route(client: TestClient) -> None:
-    """With the seeds' own flags, every Regalia route rests on an unverified
-    currency row: each is named in `withheld` (KrisFlyer included), Regalia
-    is never ranked, and never reported as unable to reach the program."""
+def test_real_seed_flags_withhold_an_unverified_card(client: TestClient) -> None:
+    """With the seeds' own flags (no override), ₹10,000 of travel:
+    - TravelOne's travel rate is flagged → left out of every program.
+    - Magnus for Burgundy's Travel EDGE rate is verified (Axis's 2027 notice),
+      but booked direct it earns its base rate, which rests on its card row,
+      still flagged (eligibility) → left out too.
+    Neither is reported as unable to reach KrisFlyer. Atlas, verified
+    2026-12-04: 5.00 → 500 EDGE Miles at 2:1 = 250. Regalia Gold (no travel
+    rule): base 2.50 → 250 RP at 2:1 = 125."""
+    body = _get(
+        client,
+        amount_inr=10_000,
+        category="travel",
+        card_ids=[REGALIA, BURGUNDY, ATLAS, TRAVELONE],
+        target_program_id=KRISFLYER,
+    )
+    assert [(o["card_name"], o["miles_earned"]) for o in body["ranked"]] == [
+        ("Atlas", 250),
+        ("Regalia Gold", 125),
+    ]
+    assert body["unroutable"] == []
+    assert {(w["card_name"], w["program_name"]) for w in body["withheld"]} == {
+        ("Magnus for Burgundy", None),
+        ("TravelOne", None),
+    }
+
+
+def test_an_unverified_route_is_withheld_for_its_program_not_unroutable(
+    client: TestClient,
+) -> None:
+    """No transfer link in the seeds is flagged any more, so this flags one:
+    Atlas → KrisFlyer. Atlas keeps its points but is withheld from KrisFlyer
+    by name. "Can't reach KrisFlyer" would be false: it can, unverified."""
+    client.app.dependency_overrides[deps.get_unverified_ids] = lambda: frozenset({ATLAS_KF})
     body = _get(
         client,
         amount_inr=10_000,
         category="default",
-        card_ids=[REGALIA, TRAVELONE],
+        card_ids=[ATLAS, TRAVELONE],
         target_program_id=KRISFLYER,
     )
     assert [o["card_name"] for o in body["ranked"]] == ["TravelOne"]
     assert body["unroutable"] == []
     assert [(w["card_name"], w["program_name"]) for w in body["withheld"]] == [
-        ("Regalia Gold", "ALL - Accor Live Limitless"),
-        ("Regalia Gold", "KrisFlyer"),
-        ("Regalia Gold", "Marriott Bonvoy"),
+        ("Atlas", "KrisFlyer"),
     ]
 
 

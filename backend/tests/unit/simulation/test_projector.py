@@ -11,7 +11,7 @@ Shared arithmetic facts used throughout (seed-traceable):
   Infinia   travel 16.65/₹100 (cap ₹150k/mo), default 3.33; link 1:1,
             min 1,000, fee 0, processing 7–10 days (arrival still +1 month)
   DCB       same rates/currency as Infinia; quarterly milestone ₹4L → 10,000
-  Atlas     travel 5.00/₹100 (cap ₹200k/mo), default 2.00; link 1:2,
+  Atlas     travel 5.00/₹100 (cap ₹200k/mo), default 2.00; link 2:1,
             min 500, fee ₹235, ANNUAL LINK CAP 30,000 EDGE; milestones
             ₹3L → 2,500 (+₹7.5L → 2,500, ₹15L → 5,000); welcome 2,500
   Magnus    Burgundy: default 6.00; link 5:4, min 500, fee ₹235
@@ -408,9 +408,10 @@ def test_welcome_bonus_not_awarded_to_wallet_card(snapshot: CatalogSnapshot) -> 
 
 
 def test_golden_atlas_annual_link_cap_across_transfers(snapshot: CatalogSnapshot) -> None:
-    """The Atlas→KrisFlyer link caps at 30,000 EDGE/year (1:2). First transfer
-    of 25,000 converts fully (50,000 miles); the second is squeezed to the
-    5,000 remaining under the cap (10,000 miles) regardless of balance."""
+    """The Atlas→KrisFlyer link caps at 30,000 EDGE/year (2:1 from 01-01-2027,
+    Axis's Atlas notice). First transfer of 25,000 converts fully (12,500
+    blocks of 2 ⇒ 12,500 miles); the second is squeezed to the 5,000
+    remaining under the cap (2,500 miles) regardless of balance."""
     context = _context(snapshot, {SpendCategory.TRAVEL: 100_000}, wallet=(("axis-atlas", 30_000),))
     outcome = simulate(
         _strategy(
@@ -421,25 +422,26 @@ def test_golden_atlas_annual_link_cap_across_transfers(snapshot: CatalogSnapshot
     )
     (first,) = outcome.ledger[2].transfers_executed
     assert first.points_sent == 25_000
-    assert first.miles_received == 50_000
+    assert first.miles_received == 12_500
     assert first.arrival_month == 3  # 3 processing days ⇒ next month
 
     (second,) = outcome.ledger[5].transfers_executed
     assert second.points_sent == 5_000
-    assert second.miles_received == 10_000
+    assert second.miles_received == 2_500
     assert second.arrival_month == 6
 
-    assert outcome.ledger[3].cumulative_target_miles == 50_000
-    assert outcome.ledger[6].cumulative_target_miles == 60_000
+    assert outcome.ledger[3].cumulative_target_miles == 12_500
+    assert outcome.ledger[6].cumulative_target_miles == 15_000
 
 
 def test_golden_magnus_whole_block_transfer_leaves_remainder(
     snapshot: CatalogSnapshot,
 ) -> None:
-    """Magnus Burgundy 5:4 sends whole blocks only: of 12,347 planned points,
-    2,469 blocks × 5 = 12,345 leave the card (⇒ 2,469 × 4 = 9,876 miles) and
-    the 2-point remainder STAYS on the balance — flooring must never destroy
-    points. Fee ₹235 per Axis transfer."""
+    """Magnus Burgundy 5:2 (Group A from 01-01-2027) sends whole blocks only:
+    of 12,347 planned points, 2,469 blocks × 5 = 12,345 leave the card
+    (⇒ 2,469 × 2 = 4,938 miles) and the 2-point remainder STAYS on the
+    balance — flooring must never destroy points. Fee ₹235 per Axis
+    transfer."""
     context = _context(
         snapshot, {SpendCategory.DINING: 30_000}, wallet=(("axis-magnus-burgundy", 12_347),)
     )
@@ -452,7 +454,7 @@ def test_golden_magnus_whole_block_transfer_leaves_remainder(
     )
     (execution,) = outcome.ledger[0].transfers_executed
     assert execution.points_sent == 12_345
-    assert execution.miles_received == 9_876
+    assert execution.miles_received == 4_938
     assert execution.fee_inr == 235
     # 12,347 start + 1,800 earned (300 × 6.00) − 12,345 sent = 1,802
     assert _balance(outcome, 0, "axis-magnus-burgundy") == 1_802

@@ -53,10 +53,12 @@ def _rank(snapshot: CatalogSnapshot, names: list[str], amount: int, category: Sp
         ("Regalia Gold", 250, 125),
         # TravelOne 2.00 → 200 pts; hsbc-reward-points 1:1 → 200
         ("TravelOne", 200, 200),
-        # Atlas 2.00 → 200 pts; axis-edge-miles 1:2 → 400
-        ("Atlas", 200, 400),
-        # Magnus Burgundy 6.00 → 600 pts; axis-edge-rewards 5:4 → floor(600×4/5) = 480
-        ("Magnus for Burgundy", 600, 480),
+        # Atlas 2.00 → 200 pts; axis-edge-miles 2:1 (Group A from 01-01-2027,
+        # Axis's Atlas notice) → floor(200 × 1/2) = 100
+        ("Atlas", 200, 100),
+        # Magnus Burgundy 6.00 → 600 pts; axis-edge-rewards 5:2 (Group A from
+        # 01-01-2027, Axis's Burgundy notice) → floor(600 × 2/5) = 240
+        ("Magnus for Burgundy", 600, 240),
     ],
 )
 def test_golden_points_and_miles_for_default_category(
@@ -89,13 +91,13 @@ def test_full_wallet_ranks_by_miles_descending(snapshot: CatalogSnapshot) -> Non
         SpendCategory.DEFAULT,
     )
     assert [o.card_name for o in result.ranked] == [
-        "Magnus for Burgundy",  # 480
-        "Atlas",  # 400
         "Infinia Metal",  # 333
+        "Magnus for Burgundy",  # 240 = floor(600 × 2/5), axis-edge-rewards 5:2
         "TravelOne",  # 200
         "Regalia Gold",  # 125 = floor(250 / 2), 250 = 10,000/100 × 2.50
+        "Atlas",  # 100 = floor(200 / 2), axis-edge-miles 2:1
     ]
-    assert [o.miles_earned for o in result.ranked] == [480, 400, 333, 200, 125]
+    assert [o.miles_earned for o in result.ranked] == [333, 240, 200, 125, 100]
 
 
 # ── accelerated categories and caps ───────────────────────────────────────
@@ -169,6 +171,39 @@ def test_spend_over_cap_blends_down_to_base(snapshot: CatalogSnapshot) -> None:
     assert option.cap_exceeded is True
 
 
+@pytest.mark.parametrize(
+    ("amount", "points", "rate", "miles", "exceeded"),
+    [
+        # AT the cap: 1,000 × 30 = 30,000 points → floor(30,000 × 2/5) = 12,000.
+        (100_000, 30_000, Decimal("30"), 12_000, False),
+        # ₹1L at 30 + ₹50,000 at 6 = 30,000 + 3,000 = 33,000 points
+        # = 22 per ₹100 → floor(33,000 × 2/5) = 13,200.
+        (150_000, 33_000, Decimal("22"), 13_200, True),
+    ],
+)
+def test_burgundy_travel_edge_cap_is_one_lakh(
+    snapshot: CatalogSnapshot,
+    amount: int,
+    points: int,
+    rate: Decimal,
+    miles: int,
+    exceeded: bool,
+) -> None:
+    """Axis's Burgundy notice, from 01-01-2027: 5X (60 per ₹200) on Travel
+    EDGE bookings "of up to INR 1 Lakhs cumulatively in a calendar month",
+    then 12 per ₹200 (the 6.00 base). The real seed carries the ₹1L cap now
+    (decision A1); every other cap-bite test that involves Burgundy uses the
+    2026 terms' ₹2L, where ₹1.5L would earn 45,000."""
+    result = _rank(snapshot, ["Magnus for Burgundy"], amount, SpendCategory.TRAVEL)
+    (option,) = result.ranked
+    assert option.monthly_cap_inr == 100_000
+    assert option.points_earned == points
+    assert option.effective_earn_rate == rate
+    assert option.miles_earned == miles
+    assert option.cap_exceeded is exceeded
+    assert option.over_cap_earn == OverCapEarn.BASE_RATE
+
+
 def test_infinia_overflow_is_stated_as_base_rate(snapshot: CatalogSnapshot) -> None:
     """The caller is told WHAT the overflow earned, not left to assume it."""
     result = _rank(snapshot, ["Infinia Metal"], 200_000, SpendCategory.TRAVEL)
@@ -229,13 +264,13 @@ def test_sbi_online_odd_rupee_over_cap_is_not_double_rounded(snapshot: CatalogSn
 def test_atlas_odd_rupee_over_cap_is_not_double_rounded(snapshot: CatalogSnapshot) -> None:
     """Atlas travel ₹2,00,001 (cap ₹2,00,000, overflow at the 2.00 base):
     exact points = (200,000 × 5 + 1 × 2) / 100 = 1,000,002 / 100 = 10,000.02
-    ⇒ 10,000; miles = floor(10,000 × 2 / 1) = 20,000. The old path,
+    ⇒ 10,000; miles = floor(10,000 × 1 / 2) = 5,000. The old path,
     2,000.01 × 4.9999 (blend 1,000,002/200,001 → 4dp) = 9,999.85, floored to
-    9,999 points / 19,998 miles."""
+    9,999 points."""
     result = _rank(snapshot, ["Atlas"], 200_001, SpendCategory.TRAVEL)
     (option,) = result.ranked
     assert option.points_earned == 10_000
-    assert option.miles_earned == 20_000
+    assert option.miles_earned == 5_000
     assert option.effective_earn_rate == Decimal("4.9999")
     assert option.cap_exceeded is True
 

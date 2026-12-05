@@ -138,11 +138,11 @@ def test_overflow_that_earns_nothing_blends_against_zero(snapshot: CatalogSnapsh
 
 
 def test_golden_atlas_travel_rate(snapshot: CatalogSnapshot) -> None:
-    """Atlas travel 5 EM/₹100 × 1:2 = 10 miles/₹100 (no longer the best rate —
-    Burgundy's Travel EDGE 24.00 is) — and the annual transfer cap must be
-    surfaced as a note, not hidden."""
+    """Atlas travel 5 EM/₹100 × 2:1 (Group A from 01-01-2027, Axis's Atlas
+    notice) = 5 × 1/2 = 2.50 miles/₹100 (was 10.00 at 1:2) — and the annual
+    transfer cap must be surfaced as a note, not hidden."""
     opp = _find(enumerate_opportunities(_context(snapshot)), "axis-atlas", SpendCategory.TRAVEL)
-    assert opp.effective_miles_per_100inr == Decimal("10.00")
+    assert opp.effective_miles_per_100inr == Decimal("2.50")
     assert opp.in_wallet is False
     assert opp.transfer_path.max_transfer_points == 30_000
 
@@ -162,17 +162,18 @@ def test_golden_amex_and_magnus_defaults(snapshot: CatalogSnapshot) -> None:
     charge = _find(result, "amex-platinum-charge", SpendCategory.DINING)
     assert charge.effective_miles_per_100inr == Decimal("1.25")  # 2.50 × 1/2
     magnus = _find(result, "axis-magnus-burgundy", SpendCategory.DINING)
-    assert magnus.effective_miles_per_100inr == Decimal("4.8")  # 6.00 × 4/5 (Burgundy 5:4)
+    assert magnus.effective_miles_per_100inr == Decimal("2.4")  # 6.00 × 2/5 (Burgundy 5:2)
 
 
-def test_golden_magnus_burgundy_travel_is_best_rate(snapshot: CatalogSnapshot) -> None:
-    """Travel EDGE 30/₹100 through the Burgundy 5:4 link = 24.00 miles/₹100 —
-    the new best travel rate in the catalog (₹40k ≤ ₹2L monthly cap)."""
+def test_golden_magnus_burgundy_travel_edge_rate(snapshot: CatalogSnapshot) -> None:
+    """Travel EDGE 30/₹100 through the Burgundy 5:2 link (Group A from
+    01-01-2027, Axis's Burgundy notice) = 12.00 miles/₹100 (₹40k ≤ the ₹1L
+    monthly cap). It was 24.00, the catalog's best, at 5:4."""
     opp = _find(
         enumerate_opportunities(_context(snapshot)), "axis-magnus-burgundy", SpendCategory.TRAVEL
     )
-    assert opp.effective_miles_per_100inr == Decimal("24.00")
-    assert opp.transfer_path.max_transfer_points == 200_000
+    assert opp.effective_miles_per_100inr == Decimal("12.00")
+    assert opp.transfer_path.max_transfer_points == 150_000
 
 
 def test_aggregates_carry_fees_and_welcome_bonus(snapshot: CatalogSnapshot) -> None:

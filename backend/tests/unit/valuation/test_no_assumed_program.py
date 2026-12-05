@@ -62,9 +62,13 @@ def test_points_only_order_is_by_programs_won_not_points(snapshot: CatalogSnapsh
     Regalia Gold's 250 RP first, though it is the top card nowhere).
 
     ₹10,000 everyday spend: Regalia 250 RP → KrisFlyer 2:1 = 125, Bonvoy
-    100:33 = floor(82.5) = 82, Accor 2:1 = 125. Atlas 200 EDGE → KrisFlyer
-    1:2 = 400. TravelOne 200 RP → KrisFlyer / Bonvoy / Accor 1:1 = 200.
-    KrisFlyer → Atlas; Bonvoy and Accor → TravelOne; Regalia wins none."""
+    100:33 = floor(82.5) = 82, Accor 2:1 = 125. Atlas 200 EDGE Miles →
+    KrisFlyer / Maharaja / Accor 2:1 = 100. TravelOne 200 RP → KrisFlyer /
+    Bonvoy / Accor 1:1 = 200. TravelOne wins three programs; Atlas wins Air
+    India, which only it reaches; Regalia wins nothing. So Atlas, with the
+    fewest points, ranks above Regalia, with the most: a points order would
+    put Regalia first. (Best placing is tested in
+    test_best_card_cards_first.py.)"""
     result = rank_cards_for_spend(
         snapshot,
         amount_inr=10_000,
@@ -74,6 +78,8 @@ def test_points_only_order_is_by_programs_won_not_points(snapshot: CatalogSnapsh
     )
     assert result.ranking_basis == "points"
     assert [o.card_name for o in result.ranked] == ["TravelOne", "Atlas", "Regalia Gold"]
+    assert [len(o.best_for) for o in result.ranked] == [3, 1, 0]
+    assert [o.points_earned for o in result.ranked] == [200, 200, 250]
 
 
 def test_choosing_a_program_switches_the_basis_to_miles(snapshot: CatalogSnapshot) -> None:
@@ -97,9 +103,10 @@ def test_choosing_a_program_switches_the_basis_to_miles(snapshot: CatalogSnapsho
 def test_best_card_offers_only_programs_this_wallet_can_reach(
     snapshot: CatalogSnapshot,
 ) -> None:
-    """An Axis-only wallet reaches KrisFlyer and nothing else. Offering
-    Marriott or Accor here would be a dead end — every card would come back
-    "no route" after the user chose."""
+    """An Axis-only wallet reaches Accor, KrisFlyer and Air India (Group A,
+    Axis's Travel EDGE T&C) and not Marriott, whose row Axis keeps
+    commented out. Offering Marriott here would be a dead end — every card
+    would come back "no route" after the user chose."""
     result = rank_cards_for_spend(
         snapshot,
         amount_inr=10_000,
@@ -107,7 +114,11 @@ def test_best_card_offers_only_programs_this_wallet_can_reach(
         card_ids=_ids(snapshot, ["Atlas", "Magnus for Burgundy"]),
         target_program_id=None,
     )
-    assert [reach.program_name for reach in result.partner_reach] == ["KrisFlyer"]
+    assert [reach.program_name for reach in result.partner_reach] == [
+        "ALL - Accor Live Limitless",
+        "KrisFlyer",
+        "Maharaja Club",
+    ]
     assert all(reach.is_target is False for reach in result.partner_reach)
 
 

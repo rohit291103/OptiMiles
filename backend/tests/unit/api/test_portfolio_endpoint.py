@@ -23,6 +23,7 @@ INFINIA = str(seed_id("card", "hdfc-infinia"))
 REGALIA = str(seed_id("card", "hdfc-regalia-gold"))
 TRAVELONE = str(seed_id("card", "hsbc-travelone"))
 ATLAS = str(seed_id("card", "axis-atlas"))
+BURGUNDY = str(seed_id("card", "axis-magnus-burgundy"))
 SBI = str(seed_id("card", "sbi-cashback"))
 MAHARAJA = str(seed_id("partner", "maharaja-club"))
 KRISFLYER = str(seed_id("partner", "krisflyer"))
@@ -95,21 +96,22 @@ def test_compares_by_miles_not_points(client: TestClient) -> None:
 def test_real_seeds_withhold_a_leader_resting_on_an_unverified_route(
     client: TestClient,
 ) -> None:
-    """Default category in KrisFlyer miles/₹100: Atlas 2.00 × 2/1 = 4.00,
-    TravelOne 2.00 × 1/1 = 2.00. Atlas would win, but the reviewed seeds
-    still flag its KrisFlyer link — so no leader is named, and the VERIFIED
-    runner-up (TravelOne, issuer-confirmed 2026-11-06) is not promoted in
-    its place."""
-    body = _get(client, card_ids=[ATLAS, TRAVELONE], target_program_id=KRISFLYER)
-    default = next(c for c in body["categories"] if c["category_slug"] == "default")
-    assert default["leader_card_id"] is None
-    assert default["leader_withheld_unverified"] is True
-    atlas = next(r for r in default["rows"] if r["card_id"] == ATLAS)
-    assert atlas["miles_per_100"] == "4.0000"
-    assert atlas["needs_verification"] is True
-    travelone = next(r for r in default["rows"] if r["card_id"] == TRAVELONE)
-    assert travelone["miles_per_100"] == "2.0000"
-    assert travelone["needs_verification"] is False
+    """Travel in KrisFlyer miles/₹100: TravelOne 4.00 × 1/1 = 4.00, Atlas
+    5.00 × 1/2 = 2.50. TravelOne would win, but the seeds still flag its
+    travel rate, so no leader is named, and the VERIFIED runner-up (Atlas,
+    verified 2026-12-04 from Axis's Travel EDGE T&C) is not promoted in its
+    place. (Atlas, then Magnus for Burgundy, played the flagged part here
+    until Axis's own documents were read.)"""
+    body = _get(client, card_ids=[TRAVELONE, ATLAS], target_program_id=KRISFLYER)
+    travel = next(c for c in body["categories"] if c["category_slug"] == "travel")
+    assert travel["leader_card_id"] is None
+    assert travel["leader_withheld_unverified"] is True
+    travelone = next(r for r in travel["rows"] if r["card_id"] == TRAVELONE)
+    assert travelone["miles_per_100"] == "4.0000"
+    assert travelone["needs_verification"] is True
+    atlas = next(r for r in travel["rows"] if r["card_id"] == ATLAS)
+    assert atlas["miles_per_100"] == "2.5000"
+    assert atlas["needs_verification"] is False
 
 
 def test_real_seeds_name_a_leader_once_its_route_is_verified(client: TestClient) -> None:
@@ -200,7 +202,13 @@ def test_unverified_rows_are_labelled_in_the_payload(snapshot: CatalogSnapshot) 
     flags = {
         rule["category_slug"]: rule["needs_verification"] for rule in body["cards"][0]["earn_rules"]
     }
-    assert flags == {"default": False, "travel": True, "fuel": False}
+    assert flags == {
+        "default": False,
+        "travel": True,
+        "fuel": False,
+        "groceries": False,
+        "utilities": False,
+    }
     assert body["cards"][0]["needs_verification"] is False
 
 

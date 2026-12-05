@@ -56,11 +56,11 @@ def test_a_withheld_card_takes_its_rows_with_it(snapshot: CatalogSnapshot, seed_
 def test_a_flagged_currency_withholds_transfers_not_points(
     snapshot: CatalogSnapshot, seed_dir
 ) -> None:
-    """Regalia Gold's currency is flagged: its points are still verified (card
-    + rules), but nothing may be transferred out of it."""
+    """A flagged currency: its points are still verified (card + rules), but
+    nothing may be transferred out of it. No currency is flagged in the seeds
+    since hdfc-rp-regalia was verified (2026-11-22), so the flag is pinned."""
     regalia_rp = seed_id("currency", "hdfc-rp-regalia")
-    assert regalia_rp in _flags(seed_dir)
-    view = verified_snapshot(snapshot, _flags(seed_dir))
+    view = verified_snapshot(snapshot, frozenset({regalia_rp}))
     assert regalia_rp in {c.id for c in view.currencies}
     assert seed_id("card", "hdfc-regalia-gold") in {c.id for c in view.cards}
     assert all(link.currency_id != regalia_rp for link in view.transfer_links)
@@ -83,8 +83,10 @@ def test_a_flagged_lounge_program_takes_its_access_rows(
 
 
 def test_every_unflagged_row_is_kept(snapshot: CatalogSnapshot, seed_dir) -> None:
-    """The view removes the flagged rows and their dependants, nothing else."""
-    flags = _flags(seed_dir)
+    """The view removes the flagged rows and their dependants, nothing else.
+    The seeds' own flags, plus one currency: none is flagged in the seeds
+    since 2026-11-22, and the currency cascade must still be exercised."""
+    flags = _flags(seed_dir) | {seed_id("currency", "hdfc-rp-regalia")}
     view = verified_snapshot(snapshot, flags)
     gone_cards = {c.id for c in snapshot.cards if c.id in flags}
     flagged_currencies = {c.id for c in snapshot.currencies if c.id in flags}

@@ -41,7 +41,7 @@ FORMULAS (units in brackets)
   annual_ceiling_miles [miles] = `points_to_miles(max_transfer_points, link)`
       What the link's per-calendar-year points cap is worth in the target
       program — the number that actually bounds a single-card strategy
-      (Atlas: 30,000 EDGE Miles/year = 60,000 KrisFlyer miles).
+      (Atlas: 30,000 EDGE Miles/year = 15,000 KrisFlyer miles at 2:1).
 
       WHOLE-BLOCK, not marginal, and here the distinction is real: this cap
       bounds an actual transfer, and you cannot send a fraction of a ratio

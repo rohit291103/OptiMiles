@@ -14,92 +14,81 @@ This file holds the plan for the current week: one goal, split into about four b
 
 ---
 
-## Week 47 · 16–22 Nov 2026 — "Verified by Default"
+## Week 49 · 30 Nov–6 Dec 2026 — "One Bank at a Time" (carried over from Week 48)
 
-**Goal:** by the end of the week, nothing the product recommends is built from unverified data. Unverified figures are still shown, but they are labelled and never chosen as the answer. The catalog can also hold unverified "Listed" cards, so adding cards can start next week without weakening that rule.
+**Goal:** HDFC is **closed** and Axis is well under way. Every fact we hold about these banks sits in one dossier with its source and status, and the seeds match it.
 
-**Why this is the goal:** root `CLAUDE.md` says no optimization recommendation may be built from unverified rows. Today only Portfolio View's category leader follows that rule. Best Card and the goal engine still optimise over the 30 flagged seed rows (status review, 2026-11-16).
-
-**Why this order:** all 5 KrisFlyer award-chart rows are flagged, and 8 of the 9 cards have at least one flagged row. Switching the rule on first would stop every goal from working. So we verify first, then enforce, then open the Listed tier.
+**Why this is the goal:** research and progress had drifted apart. The same fact could sit in six places, and HDFC documents saved on 16 Nov still hold caps that never reached the seeds. From now on research runs one bank at a time (HDFC → Axis → HSBC → Amex → SBI), then one loyalty program at a time, starting with KrisFlyer. Process: [`research/coverage/README.md`](research/coverage/README.md). Decision log: `decisions/2026-11-22-coverage-dossiers.md`.
 
 ### Prep before Session 1 (you, about 20 min)
 
-- [ ] Have these pages open in a normal browser (they block automated fetches): the KrisFlyer award chart, the HDFC SmartBuy T&C (Infinia / Diners Black), and Axis Travel EDGE (Magnus Burgundy earn table and the 5:4 ratio).
-- [ ] Run the Gemini research prompt for Session 4: [`prompts/listed-card-research-prompt-v1.md`](prompts/listed-card-research-prompt-v1.md). Its output goes to `research/listed-card-candidates-v1.md`.
+Save these as PDFs. Put HDFC ones in `TnC-docs/HDFC/` and Axis ones in `TnC-docs/Axis/`. They are never committed.
 
-### Session 1 — Verify what the bots couldn't read · ◐ PARTLY DONE (ran 2026-11-16, 4 leftovers for the weekend)
+- [ ] **HDFC N1:** HDFC's own points-transfer page (SmartBuy → transfer to airline and hotel partners), with every partner and ratio.
+- [ ] **HDFC N2:** the Diners Club Black Metal Reward Points T&C.
+- [ ] **HDFC N3:** the Regalia Gold Reward Points T&C, or its product page.
+- [ ] **Axis N1–N3** ([`research/coverage/issuers/axis.md`](research/coverage/issuers/axis.md) §1).
+  - **Saved 4 Dec:**
+    - the Atlas revision notice (S1);
+    - the standard Magnus Burgundy Salary T&C (S2);
+    - **the Travel EDGE T&C page (S3, fulfils N1);**
+    - **Magnus for Burgundy's 2027 notice (S4, fulfils N4 and most of N2).**
+  - **Still wanted:**
+    - **N3**, Axis's lounge terms;
+    - anything issuer-side on Burgundy **eligibility** (N2);
+    - the transfer **fee** (N5).
 
-**What we'll achieve:** the launch blockers are cleared, and the rows the goal engine depends on most are verified.
-
-| Time | Activity |
-|---|---|
-| 10 min | **You:** publish the Google OAuth consent screen, set the Supabase Auth Site URL and the `https://opti-miles.vercel.app/**` redirect, and add the LLM key and `LLM_MODEL` to Render. **Claude:** check sign-in and the LLM-written summary on the live site. |
-| 40 min | **Together:** you paste the relevant page text, and Claude updates the seed YAML with `source` + `verified_on`, then runs `validate_catalog()` and the tests. Order: the 5 KrisFlyer award-chart rows, then the Infinia/DCB SmartBuy caps, then Burgundy's earn table and 5:4 ratio. |
-| 10 min | Reload the live DB (with your approval), then refresh the tracker. |
-
-**Done when:**
-- [ ] The KrisFlyer award-chart rows are verified or corrected. **Partly (2026-11-16):** the 3 India → Singapore rows are verified, and all 5 have their unsourced taxes removed. London and New York cannot be verified from the airline's calculator, which only prices nonstops, so they stay flagged.
-- [ ] Flagged rows drop from 30 to about 18. **At 25.** About 20 once Axis is done. The ~18 target assumed London and New York would clear.
-- [ ] A Google account that is not a test user can sign in on the live site. OAuth is published and Supabase URLs are set; the sign-in itself hasn't been tried yet.
-
-**Ran 2026-11-16.** Also done: the HDFC SmartBuy rows were verified from HDFC's own PDFs, and three wrong numbers were fixed (points expiry, and fuel for Infinia and Diners Black). Decision log: `decisions/2026-11-16-issuer-verification-krisflyer-hdfc.md`.
-
-**Left over, for the weekend (finish before Session 2):**
-1. Axis Burgundy + Atlas (5 rows): put the Axis T&C PDFs in `TnC-docs/Axis/`.
-2. Render: `LLM_API_KEY` + `LLM_MODEL=openai/gpt-4o-mini`. Then Claude checks that `model_version` is no longer `template-fallback`.
-3. Sign in once with a Google account that is not a test user.
-4. ~~Reload the live DB (`seeds/load_to_db.py`) **before** pushing the backend, then commit.~~ Done 2026-11-17: reloaded to `cat-10cfcc27cd0b`, committed and deployed with Session 2.
-
-### Session 2 — Never pick an unverified winner (Best Card and Portfolio) · ✅ DONE (2026-11-17)
-
-**What we'll achieve:** the rule holds on the daily-use pages.
+### Session 1 — Close HDFC
 
 | Time | Activity |
 |---|---|
-| 10 min | Lock the decision. **Recommended:** an unverified figure stays visible with a label but is never the answer. The answer is the best *verified* card, plus a note such as "Infinia may earn more via SmartBuy (unverified)". |
-| 35 min | Test-first change to `valuation/best_card.py`: the overall pick, the per-program winners and ties all skip unverified rows. Align Portfolio View's wording (it already withholds the category leader). |
-| 15 min | UI wording, a quick `backend-reviewer` and `frontend-reviewer` pass, and a decision log entry. |
+| 10 min | Decide D1 (the fee-waiver "year") and D2 (blog-only ratios) in [`research/coverage/issuers/hdfc.md`](research/coverage/issuers/hdfc.md) §5. |
+| 25 min | Apply seed batch 1 after your line-by-line review. Run `validate_catalog()` and the tests. |
+| 20 min | Extract N1–N3 into the dossier. Fix any 🟡 transfer rows the issuer now confirms or contradicts. |
+| 5 min | Reload the live DB (with your approval) and refresh the tracker. |
 
 **Done when:**
-- [x] A test proves an unverified row can never be Best Card's answer. (`test_best_card_verified_only.py`, including a property test over the real seed flags.)
-- [x] ~~The page says why a card with a higher but unverified figure wasn't picked.~~ **Changed by the user:** there is no "may earn more" hint. The page names what it left out ("Not compared"), with no figures.
+- [ ] The HDFC dossier has no ❓ or 🟡 rows, apart from anything waiting on N4.
+- [ ] Seeds match the dossier, and the live DB has been reloaded.
 
-**Ran 2026-11-17.** The user locked a stricter version of the rule: unverified figures are removed, not labelled, and the team verifies rows on its own schedule. Portfolio was not changed: it already names no leader when the top figure is unverified. Two Portfolio questions are open (see the tracker). Decision log: `decisions/2026-11-17-best-card-verified-only.md`.
+**Started early, 22 Nov:** D1 and D2 decided, and seed batch 1 applied (the user confirmed the PDF data as verified). It was **not committed**; found 4 Dec. HDFC has no flagged rows left. Still to do: extract N1–N3 once you've saved them, then reload the live DB and deploy.
 
-### Session 3 — Apply the rule in the goal engine
-
-**What we'll achieve:** goal strategies are built only from verified data, and they say what was left out.
-
-| Time | Activity |
-|---|---|
-| 15 min | Make the unverified flag reach the engine's input data (the snapshot / `PlanningContext`). Today only the API layer reads it, through `load_unverified_ids()`. |
-| 30 min | Test-first: Stage 5 skips unverified earn rules and transfer links; unverified award-chart rows are refused or clearly labelled; the strategy output lists what was "not used: unverified". |
-| 15 min | Keep the same-input-same-output (determinism) test passing, run `backend-reviewer`, and write a decision log entry. |
+### Session 2 — Axis, first pass
 
 **Done when:**
-- [ ] A test shows an unverified rate left out of a strategy and named in its output.
-- [ ] The determinism test still passes.
+- [x] `research/coverage/issuers/axis.md` exists with every checklist row filled: Atlas, Magnus for Burgundy, EDGE Miles, EDGE Rewards, and the full Travel EDGE transfer table.
+- [x] Axis seed batch 1 is drafted. This replaces the 5 Axis rows left over from Week 47.
 
-**Risk:** if Session 1 doesn't clear the KrisFlyer award-chart rows, enforcing the rule here would stop every goal. The fallback is to label chart-based numbers "unverified" for now rather than refuse. Decide this at the start of the session.
-*Update after Session 1:* Singapore is cleared. Only **London and New York** goals still rest on unverified chart rows, so the decision now covers just those two routes.
+**Done 4 Dec, partly:** the dossier exists and every row has a status, but the transfer table is mostly ❓ until Axis N1 is saved. Seed batch 1 is applied (Atlas → KrisFlyer 2:1 from Axis's notice; Atlas fees re-sourced), not committed. The 5 Axis rows are inside the dossier now but **still flagged**: the documents saved can't clear them.
 
-### Session 4 — Open the Listed tier
-
-**What we'll achieve:** the catalog can hold cards that appear in browse but are never recommended.
-
-| Time | Activity |
-|---|---|
-| 15 min | Settle the words (Verified / Listed / Not covered) and where the tier is stored, using the `domain-modeling` skill. |
-| 30 min | Test-first: Listed cards load into the catalog, and no engine path can use them (enforced by a `validate_catalog()` check and a test). `/cards` browse shows them as "Unverified — not used for recommendations". |
-| 15 min | Seed 1–2 Listed cards from the Gemini research brief, then update the tracker and the docs. |
+### Session 3 — Close Axis, start HSBC
 
 **Done when:**
-- [ ] A Listed card appears in `/cards` browse with its label.
-- [ ] A test proves no engine path can recommend a Listed card.
+- [ ] Axis is closed and seeded.
+- [ ] The HSBC dossier's first pass is done.
+
+**Mostly done 4 Dec (seed batch 2):** Axis is seeded and down to 1 flag.
+- **Cleared:**
+  - every Axis transfer row, at the 2027 ratios, using S3 and S4;
+  - Burgundy's earn rules.
+- **Not closed yet:**
+  - the Burgundy card row, flagged for eligibility (A4: your call);
+  - lounge terms (N3);
+  - the fee (N5).
+
+HSBC has not started.
+
+### Session 4 — Close HSBC, start Amex
+
+**Done when:**
+- [ ] HSBC is closed and seeded.
+- [ ] The Amex dossier's first pass is done.
 
 ### Not this week
 
-These are candidates for next week's goal: sourced ₹-per-point values, new transfer partners for the currencies we already have, and statement/CSV upload with actual-vs-projected progress (roadmap Phase 2).
+- **The Listed tier** (Week 47's Session 4) is in the tracker's Next up. Goal-engine enforcement (Week 47's Session 3) was built and tested on 22 Nov; its commit and deploy are in the tracker.
+- **KrisFlyer** starts once the four banks are closed.
+- **SmartBuy re-check (HDFC N4):** the offer page after 30-11-2026. **Now due.**
 
 ---
 
@@ -107,4 +96,5 @@ These are candidates for next week's goal: sourced ₹-per-point values, new tra
 
 | Week | Goal | Outcome | Carried over |
 |---|---|---|---|
-| — | — | — | — |
+| 48 (23–29 Nov) | One Bank at a Time | No sessions recorded: the source PDFs weren't saved yet. HDFC seed batch 1 had been applied early on 22 Nov (and, it turned out, never committed). | The whole plan, into Week 49 |
+| 47 (16–22 Nov) | Verified by Default | Sessions 1 (partly) and 2 done: KrisFlyer India–Singapore and HDFC SmartBuy rows verified, three wrong numbers fixed, Best Card answers from verified figures only, deployed. Session 3 done 22 Nov: goal plans are built from verified rows only and name what they left out (property test + determinism green, 831 tests); London and New York chart rows removed. Committed 22 Nov (`08112b2`), not deployed. Session 4 not started. | Deploy (live DB reload first), Listed tier, Axis rows (now inside the Axis dossier), Render LLM key, sign-in with a Google account that isn't a test user |

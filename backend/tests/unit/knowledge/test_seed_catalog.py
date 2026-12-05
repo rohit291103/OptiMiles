@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 
 from app.domain import CatalogSnapshot, SpendCategory
-from app.knowledge.seed_catalog import load_seed_snapshot, seed_id
+from app.knowledge.seed_catalog import load_seed_snapshot, load_unverified_ids, seed_id
 
 # ── Snapshot shape ────────────────────────────────────────────────────────
 
@@ -16,7 +16,7 @@ def test_loads_full_mvp_catalog(snapshot: CatalogSnapshot) -> None:
     assert len(snapshot.cards) == 9  # 2026-07-04 expansion: +Amex Plat Charge, Magnus→Burgundy
     assert len(snapshot.currencies) == 7
     assert len(snapshot.partners) == 4  # +Marriott Bonvoy, +Accor ALL (hotel)
-    assert len(snapshot.transfer_links) == 14  # 6 KrisFlyer + 1 Maharaja + 4 Bonvoy + 3 Accor
+    assert len(snapshot.transfer_links) == 18  # 6 KrisFlyer + 3 Maharaja + 4 Bonvoy + 5 Accor
     assert len(snapshot.award_charts) == 3  # India → Singapore Y/J/F (LON/NYC removed 2026-11-22)
     banks = {card.bank for card in snapshot.cards}
     assert banks == {"HDFC", "HSBC", "Axis", "Amex", "SBI"}
@@ -54,16 +54,125 @@ def test_golden_infinia_krisflyer_ratio_is_1_to_1(snapshot: CatalogSnapshot) -> 
 
 
 def test_golden_atlas_bottleneck(snapshot: CatalogSnapshot) -> None:
-    """Research §2: Atlas 1:2 to KrisFlyer, hard-capped at 30,000 EDGE Miles
-    per calendar year ⇒ max 60,000 KrisFlyer miles/year via this link."""
+    """Axis "Important updates to your ATLAS Credit Card" (coverage dossier
+    axis.md, S1): from 01-01-2027 "Group A: 2 EDGE Miles = 1 Partner Mile".
+    KrisFlyer is Group A, hard-capped at 30,000 EDGE Miles per calendar year
+    ⇒ max 15,000 KrisFlyer miles/year via this link (was 60,000 at 1:2)."""
     link = next(
         li
         for li in snapshot.transfer_links
         if li.currency_id == seed_id("currency", "axis-edge-miles")
         and li.partner_id == seed_id("partner", "krisflyer")
     )
-    assert (link.ratio_from, link.ratio_to) == (1, 2)
+    assert (link.ratio_from, link.ratio_to) == (2, 1)
     assert link.max_transfer_points == 30000
+    assert link.max_transfer_points * link.ratio_to // link.ratio_from == 15000
+
+
+def test_golden_magnus_burgundy_bottleneck(snapshot: CatalogSnapshot) -> None:
+    """Axis "Important updates to your MAGNUS for BURGUNDY Credit Card"
+    (axis.md, S4), effective 01-01-2027: Group A "1.5 Lakh EDGE REWARD
+    Points" a calendar year at "5 EDGE REWARD Points= 2 Partner Miles".
+    ⇒ max 60,000 KrisFlyer miles/year (was 1,60,000: 2,00,000 at 5:4)."""
+    link = next(
+        li
+        for li in snapshot.transfer_links
+        if li.currency_id == seed_id("currency", "axis-edge-rewards")
+        and li.partner_id == seed_id("partner", "krisflyer")
+    )
+    assert (link.ratio_from, link.ratio_to) == (5, 2)
+    assert link.max_transfer_points == 150_000
+    assert link.max_transfer_points * link.ratio_to // link.ratio_from == 60_000
+
+
+# Axis's "Terms & Conditions for Points/Miles Transfer Program" on Travel EDGE
+# (traveledge.axis.bank.in/travel/common/termsandcondition, read 2026-12-04;
+# coverage dossier axis.md, S3). Columns: "Atlas Credit Card" (EDGE Miles) and
+# "Magnus for Burgundy Credit Card" (EDGE REWARD Points). All three partners
+# are in Group A, so they share one cap per currency a calendar year.
+# Minimums: "500" EDGE MILES, "300" EDGE REWARD Points.
+#
+# Ratios and caps are the ones in force from 01-01-2027, from Axis's own
+# notices (axis.md A1: a plan transfers after that date):
+#   Atlas (S1)            "Group A: 2 EDGE Miles = 1 Partner Mile"; cap
+#                         30,000 (S3). Today: 1:2 to KrisFlyer and Air India.
+#   Magnus Burgundy (S4)  Group A "1.5 Lakh EDGE REWARD Points" a year,
+#                         "5 EDGE REWARD Points= 2 Partner Miles/ Points".
+#                         Today: 5:4 to KrisFlyer and Air India, cap 2,00,000.
+#
+# Axis states processing time in working days (Mon–Fri). The engine counts
+# calendar days, so the seed holds the worst case, a request placed on a
+# Friday: n working days end n + 2·ceil(n/5) calendar days later.
+#   KrisFlyer "Upto 10 working days" → 10 + 2·2 = 14
+#   Air India "Upto 5 working days"  →  5 + 2·1 =  7
+#   ALL       "Upto 1 working day"   →  1 + 2·1 =  3
+AXIS_TRAVEL_EDGE: dict[tuple[str, str], tuple[tuple[int, int], int, int, int]] = {
+    # (currency, partner): ((ratio_from, ratio_to), minimum, annual cap, working days)
+    ("axis-edge-miles", "krisflyer"): ((2, 1), 500, 30_000, 10),
+    ("axis-edge-miles", "maharaja-club"): ((2, 1), 500, 30_000, 5),
+    ("axis-edge-miles", "accor-all"): ((2, 1), 500, 30_000, 1),
+    ("axis-edge-rewards", "krisflyer"): ((5, 2), 300, 150_000, 10),
+    ("axis-edge-rewards", "maharaja-club"): ((5, 2), 300, 150_000, 5),
+    ("axis-edge-rewards", "accor-all"): ((5, 2), 300, 150_000, 1),
+}
+
+
+def test_golden_axis_links_match_the_travel_edge_tnc(snapshot: CatalogSnapshot) -> None:
+    links = {(li.currency_id, li.partner_id): li for li in snapshot.transfer_links}
+    axis = {seed_id("currency", "axis-edge-miles"), seed_id("currency", "axis-edge-rewards")}
+    expected = {(seed_id("currency", c), seed_id("partner", p)) for c, p in AXIS_TRAVEL_EDGE}
+    # Exactly these: Axis's page keeps its Marriott Bonvoy row commented out.
+    assert {route for route in links if route[0] in axis} == expected
+
+    for (currency, partner), (ratio, minimum, cap, working) in AXIS_TRAVEL_EDGE.items():
+        link = links[(seed_id("currency", currency), seed_id("partner", partner))]
+        where = f"{currency} → {partner}"
+        assert (link.ratio_from, link.ratio_to) == ratio, where
+        assert link.min_transfer_points == minimum, where
+        assert link.max_transfer_points == cap, where
+        calendar = working + 2 * -(-working // 5)
+        assert (link.processing_days_min, link.processing_days_max) == (0, calendar), where
+
+
+def test_golden_magnus_burgundy_earn_from_axis_2027_notice(
+    snapshot: CatalogSnapshot, seed_dir: Path
+) -> None:
+    """Axis "Important updates to your MAGNUS for BURGUNDY Credit Card"
+    (axis.md, S4), effective 01-01-2027: base "12 EDGE REWARD Points per INR
+    200" = 6.00/₹100; Travel EDGE "5X EDGE REWARD Points (60 points per INR
+    200 spent) on Travel EDGE bookings of up to INR 1 Lakhs cumulatively in a
+    calendar month. Thereafter, you will earn 12" = 30.00/₹100, ₹1,00,000 a
+    month, then base. Both rules are issuer-sourced and unflagged; the card
+    row stays flagged for eligibility (a Burgundy relationship, blog-only and
+    not modelled: axis.md A4), so the card is still withheld."""
+    burgundy = seed_id("card", "axis-magnus-burgundy")
+    card = next(c for c in snapshot.cards if c.id == burgundy)
+    assert card.base_earn_rate == Decimal("6.00")
+    rules = {r.category_slug: r for r in snapshot.category_rules if r.card_id == burgundy}
+    travel = rules[SpendCategory.TRAVEL]
+    assert travel.earn_rate == Decimal("30.00")
+    assert travel.monthly_cap_inr == 100_000
+    assert travel.requires_portal == "Axis Travel EDGE"
+    assert travel.over_cap_earn == "base_rate"
+    assert rules[SpendCategory.DEFAULT].earn_rate == Decimal("6.00")
+
+    flags = load_unverified_ids(seed_dir)
+    assert burgundy in flags
+    for slug in ("default", "travel"):
+        rule_id = seed_id("category", f"axis-magnus-burgundy:{slug}")
+        assert rules[SpendCategory(slug)].id == rule_id  # the id the flag file uses
+        assert rule_id not in flags, slug
+
+
+def test_axis_links_are_verified(seed_dir: Path) -> None:
+    """The issuer page gives every engine-read field above. The fee is the one
+    exception: Axis's transfer T&C, MITC and schedule of charges are silent on
+    it, so the secondary ₹199 + GST stays, as HDFC's blog-sourced figures do
+    (hdfc.md D2). Not confirmed either way: a wrong fee would misstate fee
+    totals and the ranking's cost term, never miles."""
+    flags = load_unverified_ids(seed_dir)
+    for currency, partner in AXIS_TRAVEL_EDGE:
+        assert seed_id("transfer_link", f"{currency}:{partner}") not in flags, (currency, partner)
 
 
 def test_golden_amex_mr_ratio_2_to_1(snapshot: CatalogSnapshot) -> None:
@@ -116,7 +225,9 @@ def test_every_capped_seed_rule_states_its_overflow(snapshot: CatalogSnapshot) -
     pays the 2/₹100 base rate past ₹2L. HDFC SmartBuy and Magnus Travel EDGE
     are base_rate but needs_verification (not issuer-sourced). HSBC
     TravelOne travel (cap added 2026-11-06) pays the 2/₹100 base rate past
-    its cap per HSBC's own service guide."""
+    its cap per HSBC's own service guide. HDFC groceries + utilities (added
+    2026-11-22, MITC v4.18 p.24 (m)/(n)) cap the POINTS earned at 2,000 RP a
+    calendar month, so spend past the cap earns nothing more."""
     from app.domain import OverCapEarn
 
     expected = {
@@ -127,6 +238,12 @@ def test_every_capped_seed_rule_states_its_overflow(snapshot: CatalogSnapshot) -
         "hdfc-diners-black:travel": OverCapEarn.BASE_RATE,
         "axis-magnus-burgundy:travel": OverCapEarn.BASE_RATE,
         "hsbc-travelone:travel": OverCapEarn.BASE_RATE,
+        "hdfc-infinia:groceries": OverCapEarn.NOTHING,
+        "hdfc-infinia:utilities": OverCapEarn.NOTHING,
+        "hdfc-diners-black:groceries": OverCapEarn.NOTHING,
+        "hdfc-diners-black:utilities": OverCapEarn.NOTHING,
+        "hdfc-regalia-gold:groceries": OverCapEarn.NOTHING,
+        "hdfc-regalia-gold:utilities": OverCapEarn.NOTHING,
     }
     by_id = {seed_id("category", key): value for key, value in expected.items()}
     capped = [
@@ -217,7 +334,31 @@ def test_unsourced_overflow_keeps_its_rule_unverified(seed_dir: Path) -> None:
                     f"{where}: over_cap_earn is not issuer-sourced ({source!r}) "
                     "but the row is not needs_verification: true"
                 )
-    assert capped_seen == 7  # the seven capped rules pinned in the golden above
+    assert capped_seen == 13  # the thirteen capped rules pinned in the golden above
+
+
+def test_golden_hdfc_category_point_caps_never_overstate(snapshot: CatalogSnapshot) -> None:
+    """HDFC caps grocery and utility POINTS at 2,000 RP a calendar month on
+    all three cards (MITC v4.18 p.24 (m)/(n)). Seeded as the spend that
+    earns exactly 400 whole blocks:
+      Infinia, DCB: 5 RP per ₹150 → 400 × ₹150 = ₹60,000
+      Regalia Gold: 5 RP per ₹200 → 400 × ₹200 = ₹80,000
+    At the cap, the smooth seeded rate must not exceed HDFC's 2,000 RP
+    (3.33 × 600 = 1,998; 2.50 × 800 = 2,000)."""
+    expected_cap = {
+        "hdfc-infinia": 60_000,
+        "hdfc-diners-black": 60_000,
+        "hdfc-regalia-gold": 80_000,
+    }
+    for card_slug, cap in expected_cap.items():
+        for category in ("groceries", "utilities"):
+            rule = next(
+                r
+                for r in snapshot.category_rules
+                if r.id == seed_id("category", f"{card_slug}:{category}")
+            )
+            assert rule.monthly_cap_inr == cap, (card_slug, category)
+            assert rule.earn_rate * cap / 100 <= 2_000, (card_slug, category)
 
 
 def test_overflow_source_classifier() -> None:

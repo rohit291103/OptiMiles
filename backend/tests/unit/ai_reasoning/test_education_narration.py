@@ -21,7 +21,7 @@ def _facts() -> EducationFacts:
         card_lines=(
             "Atlas (Axis) earns EDGE Miles. Direct airlines, hotels and travel: "
             "5 pts/₹100 up to ₹200000/month. All other spend: 2 pts/₹100. "
-            "Transfers: KrisFlyer at 1:2 (cap 30000 pts/year, fee ₹235, 1-3 days).",
+            "Transfers: KrisFlyer at 2:1 (cap 30000 pts/year, fee ₹235, 1-3 days).",
             "Diners Club Black Metal (HDFC) earns HDFC Reward Points. Travel via "
             "SmartBuy portal: 16.65 pts/₹100.",
         ),
@@ -40,7 +40,7 @@ async def test_no_model_returns_none() -> None:
 async def test_faithful_story_is_returned() -> None:
     story = (
         "Your Atlas earns 5 pts per ₹100 on travel and moves to KrisFlyer at "
-        "1:2, while the Diners Club Black Metal earns 16.65 pts/₹100 through "
+        "2:1, while the Diners Club Black Metal earns 16.65 pts/₹100 through "
         "the portal - both feed the same KrisFlyer balance."
     )
     model = FakeChatModel(always(EducationStoryDraft(story=story)))

@@ -41,6 +41,7 @@ from app.pipeline.run import (
     run_feasibility_probe,
     run_goal_pipeline,
 )
+from tests.catalog_variants import ATLAS_KF
 
 TODAY = date(2026, 11, 22)
 WEIGHTS = load_ranking_weights(Path("config/ranking-weights-v2.yaml"))
@@ -324,42 +325,92 @@ def _named(result: FinalRecommendation) -> set[tuple]:
     }
 
 
+_NAMED_WALLET = (BURGUNDY, ATLAS, TRAVELONE, INFINIA)
+_NAMED_SPEND = SpendProfile(
+    items=(
+        SpendProfileItem(category_slug=SpendCategory.TRAVEL, monthly_spend_inr=50_000),
+        SpendProfileItem(category_slug=SpendCategory.DINING, monthly_spend_inr=30_000),
+    )
+)
+
+
 async def test_the_plan_names_what_it_left_out(
     snapshot: CatalogSnapshot, flags: frozenset[UUID]
 ) -> None:
-    """Hand-derived from today's seed flags, KrisFlyer goal:
+    """Hand-derived, KrisFlyer goal, one reason of each kind:
     - Magnus for Burgundy: its card row (fees, base rate) is unverified → out
-    - Atlas: its 1:2 KrisFlyer ratio is unverified → out of this goal
+    - Atlas: its KrisFlyer link is unverified → out of this goal
     - TravelOne: its travel rate is unverified → not used on travel only
-    - Regalia Gold (not held, could be added): its currency is unverified, so
-      its KrisFlyer transfer is → not considered as a new card
-    Infinia is fully verified and named nowhere."""
+    The first and third are today's seed flags. No transfer link in the seeds
+    is flagged since 2026-12-04, so this adds one (Atlas → KrisFlyer) to keep
+    the TRANSFER reason covered. Infinia is fully verified and named nowhere."""
     result = await _plan(
         snapshot,
-        flags,
-        wallet=_wallet(BURGUNDY, ATLAS, TRAVELONE, INFINIA),
-        spend=SpendProfile(
-            items=(
-                SpendProfileItem(category_slug=SpendCategory.TRAVEL, monthly_spend_inr=50_000),
-                SpendProfileItem(category_slug=SpendCategory.DINING, monthly_spend_inr=30_000),
-            )
-        ),
+        flags | {ATLAS_KF},
+        wallet=_wallet(*_NAMED_WALLET),
+        spend=_NAMED_SPEND,
     )
     assert isinstance(result, FinalRecommendation)
     assert _named(result) == {
         ("Magnus for Burgundy", WithheldReason.CARD, None, None, True),
         ("Atlas", WithheldReason.TRANSFER, None, "KrisFlyer", True),
         ("TravelOne", WithheldReason.EARN_RATE, SpendCategory.TRAVEL, None, True),
-        ("Regalia Gold", WithheldReason.TRANSFER, None, "KrisFlyer", False),
     }
 
     presented = [result.recommended, *result.alternatives]
     assert presented[0] is not None
     for ranked in presented:
         plan = ranked.strategy
-        assert {BURGUNDY, ATLAS, REGALIA}.isdisjoint({*plan.cards_used, *plan.cards_to_acquire})
+        assert {BURGUNDY, ATLAS}.isdisjoint({*plan.cards_used, *plan.cards_to_acquire})
         assert plan.spend_allocation.get(SpendCategory.TRAVEL) != TRAVELONE
         assert all(m.card_id not in {BURGUNDY, ATLAS} for m in plan.expected_milestones)
+
+
+async def test_with_todays_seed_flags_a_verified_route_is_not_named(
+    snapshot: CatalogSnapshot, flags: frozenset[UUID]
+) -> None:
+    """Atlas was named here until Axis's Travel EDGE T&C verified its
+    KrisFlyer link (2026-12-04), and Regalia Gold until its currency was
+    verified (2026-11-22). Both may now be used; only the two rows still
+    flagged are named."""
+    result = await _plan(snapshot, flags, wallet=_wallet(*_NAMED_WALLET), spend=_NAMED_SPEND)
+    assert isinstance(result, FinalRecommendation)
+    assert _named(result) == {
+        ("Magnus for Burgundy", WithheldReason.CARD, None, None, True),
+        ("TravelOne", WithheldReason.EARN_RATE, SpendCategory.TRAVEL, None, True),
+    }
+
+
+async def test_a_flagged_card_row_keeps_its_verified_rules_out_of_plans(
+    snapshot: CatalogSnapshot, flags: frozenset[UUID]
+) -> None:
+    """Decision A4: Magnus for Burgundy's earn rules are verified (Axis's 2027
+    notice) but its card row is not (eligibility), so the card stays out of
+    every plan. Wallet Burgundy + Atlas + TravelOne, no new cards, so nothing
+    out-earns Burgundy on travel: Travel EDGE 30 × 2/5 = 12 miles/₹100 against
+    Atlas's 2.5. The control proves that, with the card row cleared, Burgundy
+    WOULD carry travel, so the assertion below is not vacuous."""
+    wallet = _wallet(BURGUNDY, ATLAS, TRAVELONE)
+    no_new_cards = ConstraintSet(no_new_cards=True)
+
+    control = await _plan(
+        snapshot, flags - {BURGUNDY}, wallet=wallet, spend=_NAMED_SPEND, constraints=no_new_cards
+    )
+    assert isinstance(control, FinalRecommendation)
+    assert control.recommended is not None
+    assert control.recommended.strategy.spend_allocation[SpendCategory.TRAVEL] == BURGUNDY
+
+    result = await _plan(
+        snapshot, flags, wallet=wallet, spend=_NAMED_SPEND, constraints=no_new_cards
+    )
+    assert isinstance(result, FinalRecommendation)
+    presented = [r for r in (result.recommended, *result.alternatives) if r is not None]
+    assert presented
+    for ranked in presented:
+        assert BURGUNDY not in {*ranked.strategy.cards_used, *ranked.strategy.cards_to_acquire}
+    assert ("Magnus for Burgundy", WithheldReason.CARD) in {
+        (w.card_name, w.reason) for w in result.withheld
+    }
 
 
 async def test_no_new_cards_names_only_the_wallet(

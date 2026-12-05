@@ -1,5 +1,7 @@
 # HDFC Transfer Partner Infographics — Captured Research (v1)
 
+> **Absorbed into [`coverage/issuers/hdfc.md`](coverage/issuers/hdfc.md) §4 (2026-11-22).** Open HDFC transfer questions are tracked there now; this file is kept as the record of what the infographics claimed.
+
 **Captured:** 2026-08-10
 **Status:** ⚠️ **UNVERIFIED — DO NOT PROMOTE TO SEED DATA AS-IS**
 **Source medium:** four social-media infographic cards (Instagram/Reel-style

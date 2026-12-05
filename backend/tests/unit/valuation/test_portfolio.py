@@ -68,12 +68,14 @@ def _category(portfolio, slug: SpendCategory):
         # TravelOne 2.00 / 4.00, hsbc-reward-points 1:1
         ("TravelOne", SpendCategory.DEFAULT, "2.00", "2.0000"),
         ("TravelOne", SpendCategory.TRAVEL, "4.00", "4.0000"),
-        # Atlas 2.00 / 5.00, axis-edge-miles 1:2 → doubled
-        ("Atlas", SpendCategory.DEFAULT, "2.00", "4.0000"),
-        ("Atlas", SpendCategory.TRAVEL, "5.00", "10.0000"),
-        # Magnus Burgundy 6.00 / 30.00, axis-edge-rewards 5:4
-        ("Magnus for Burgundy", SpendCategory.DEFAULT, "6.00", "4.8000"),
-        ("Magnus for Burgundy", SpendCategory.TRAVEL, "30.00", "24.0000"),
+        # Atlas 2.00 / 5.00, axis-edge-miles 2:1 (Group A from 01-01-2027,
+        # Axis's Atlas notice) → halved
+        ("Atlas", SpendCategory.DEFAULT, "2.00", "1.0000"),
+        ("Atlas", SpendCategory.TRAVEL, "5.00", "2.5000"),
+        # Magnus Burgundy 6.00 / 30.00, axis-edge-rewards 5:2 (Group A from
+        # 01-01-2027, Axis's Burgundy notice) → × 2/5
+        ("Magnus for Burgundy", SpendCategory.DEFAULT, "6.00", "2.4000"),
+        ("Magnus for Burgundy", SpendCategory.TRAVEL, "30.00", "12.0000"),
         # Platinum Travel 2.00, amex-mr 2:1
         ("Platinum Travel", SpendCategory.DEFAULT, "2.00", "1.0000"),
     ],
@@ -145,10 +147,12 @@ def test_category_rows_cover_every_wallet_card_at_its_fallback_rate(
 def test_categories_are_default_first_then_alphabetical(snapshot: CatalogSnapshot) -> None:
     # Cashback's zero-earn fuel and utilities rows (seeded 2026-11-06) are
     # categories too: a 0.00 row is a real answer ("earns nothing here").
+    # Infinia's capped groceries row (2026-11-22) adds groceries.
     portfolio = _portfolio(snapshot, ["Infinia Metal", "Cashback"])
     assert [c.category_slug for c in portfolio.categories] == [
         SpendCategory.DEFAULT,
         SpendCategory.FUEL,
+        SpendCategory.GROCERIES,
         SpendCategory.ONLINE,
         SpendCategory.TRAVEL,
         SpendCategory.UTILITIES,
@@ -189,8 +193,9 @@ def test_a_card_that_earns_still_leads_beside_a_zero_row(snapshot: CatalogSnapsh
     [
         # Diners Black: 10,000 RP at ₹4L/quarter, hdfc-rp-premium 1:1
         ("Diners Club Black Metal", 400000, 10000, 10000),
-        # Atlas Silver: 2,500 EDGE Miles at ₹3L/year, axis-edge-miles 1:2
-        ("Atlas", 300000, 2500, 5000),
+        # Atlas Silver: 2,500 EDGE Miles at ₹3L/year, axis-edge-miles 2:1
+        # → 2,500 ÷ 2 = 1,250
+        ("Atlas", 300000, 2500, 1250),
         # Amex Platinum Travel: the ₹1.9L tier was removed in 2026; the only points
         # milestone is 10,000 MR at ₹4L/year, amex-mr 2:1 → 10,000 ÷ 2 = 5,000
         ("Platinum Travel", 400000, 10000, 5000),
@@ -221,12 +226,12 @@ def test_threshold_free_milestones_sort_first(snapshot: CatalogSnapshot) -> None
 
 def test_capped_link_reports_its_annual_ceiling_in_miles(snapshot: CatalogSnapshot) -> None:
     """axis-edge-miles caps KrisFlyer transfers at 30,000 EDGE Miles/calendar
-    year at 1:2 — i.e. 60,000 KrisFlyer miles, the number the seed note calls
+    year at 2:1 — i.e. 15,000 KrisFlyer miles, the number the seed note calls
     out and the one that actually bounds an Atlas-only strategy."""
     card = _card(_portfolio(snapshot, ["Atlas"]), "Atlas")
     link = next(link for link in card.transfer_links if link.is_target)
     assert link.max_transfer_points == 30000
-    assert link.annual_ceiling_miles == 60000
+    assert link.annual_ceiling_miles == 15000
     assert link.transfer_fee_inr == 235
 
 
@@ -254,18 +259,20 @@ def test_target_link_leads_the_card_and_the_rest_are_alphabetical(
 def test_partner_reach_reports_the_best_ratio_across_the_wallet(
     snapshot: CatalogSnapshot,
 ) -> None:
-    """Both cards reach KrisFlyer, at 2:1 (Regalia) and 1:2 (Atlas). The
-    wallet's best avenue is Atlas's — 2,000 miles per 1,000 points, against
-    Regalia's 500 — and that is the number the user plans around."""
-    portfolio = _portfolio(snapshot, ["Regalia Gold", "Atlas"])
+    """Both cards reach KrisFlyer, at 2:1 (Regalia) and 1:1 (TravelOne). The
+    wallet's best avenue is TravelOne's — 1,000 miles per 1,000 points,
+    against Regalia's 500 — and that is the number the user plans around.
+    (Was Regalia vs Atlas until Atlas fell to 2:1 on 2026-12-04, which made
+    the two equal and the test unable to tell best from first.)"""
+    portfolio = _portfolio(snapshot, ["Regalia Gold", "TravelOne"])
     krisflyer = next(p for p in portfolio.partner_reach if p.program_name == "KrisFlyer")
 
     assert krisflyer.is_target is True
     assert krisflyer.card_ids == (
         _card_id(snapshot, "Regalia Gold"),
-        _card_id(snapshot, "Atlas"),
+        _card_id(snapshot, "TravelOne"),
     )
-    assert krisflyer.best_miles_per_1000_points == 2000
+    assert krisflyer.best_miles_per_1000_points == 1000
     assert portfolio.cards_reaching_target == 2
 
 
@@ -426,7 +433,11 @@ def test_catalog_fields_pass_through_untouched(snapshot: CatalogSnapshot) -> Non
     assert card.has_lounge_access is True
     assert card.acquirable is False  # discontinued for new applicants
     assert card.currency_name == "EDGE Miles"
-    assert card.currency_expiry_rules == "No expiry while card is active"
+    assert card.currency_expiry_rules == (
+        "No expiry date stated. Lost when the card is closed (Axis's terms say "
+        "both immediately and 30 days after, so redeem first), or once the "
+        "minimum due has been unpaid for more than 90 days"
+    )
     assert card.joining_fee_inr == 5000
 
     infinia = _card(_portfolio(snapshot, ["Infinia Metal"]), "Infinia Metal")

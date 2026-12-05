@@ -15,7 +15,8 @@ Two levels of withholding:
     in that program (`program_id` set)
 
 Hand values from the seeds, ₹10,000 of travel:
-  Atlas     5.00 → 500 EDGE Miles × 1:2 = 1,000 KrisFlyer miles
+  Atlas     5.00 → 500 EDGE Miles × 2:1 = 250 KrisFlyer / Maharaja / Accor
+            (× 1:2 = 1,000 KrisFlyer in tests/catalog_variants.py)
   TravelOne 4.00 → 400 HSBC RP × 1:1 = 400 KrisFlyer / Bonvoy / Accor
   Infinia   16.65 via SmartBuy → 1,665 RP × 1:1 = 1,665 KrisFlyer miles
 """
@@ -25,6 +26,7 @@ from uuid import UUID
 from app.domain import CatalogSnapshot, SpendCategory
 from app.knowledge.seed_catalog import load_unverified_ids, seed_id
 from app.valuation.best_card import BestCardResult, rank_cards_for_spend
+from tests.catalog_variants import atlas_at_one_to_two
 
 
 def _ids(snapshot: CatalogSnapshot, *names: str) -> list[UUID]:
@@ -115,12 +117,30 @@ def test_a_flagged_card_row_does_not_matter_where_the_base_rate_takes_no_part(
 # ── A card whose transfer is unverified is left out of that program ──────
 
 
-def test_an_unverified_transfer_cannot_win_its_program(snapshot: CatalogSnapshot) -> None:
-    """Atlas would win KrisFlyer (1,000 vs 400). With its link unverified,
-    TravelOne wins; Atlas keeps its verified 500 EDGE Miles but has no
-    KrisFlyer destination and is not a candidate there."""
+def test_control_at_one_to_two_atlas_wins_krisflyer(snapshot: CatalogSnapshot) -> None:
+    """The next test's setup does tempt: unflagged, Atlas at 1:2 wins
+    KrisFlyer, 1,000 to TravelOne's 400."""
     result = rank_cards_for_spend(
-        snapshot,
+        atlas_at_one_to_two(snapshot),
+        amount_inr=10_000,
+        category=SpendCategory.TRAVEL,
+        card_ids=_ids(snapshot, "Atlas", "TravelOne"),
+        unverified_ids=frozenset(),
+    )
+    kf = next(v for v in result.program_verdicts if v.program_name == "KrisFlyer")
+    assert kf.winner is not None
+    assert (kf.winner.card_name, kf.winner.partner_units) == ("Atlas", 1000)
+
+
+def test_an_unverified_transfer_cannot_win_its_program(snapshot: CatalogSnapshot) -> None:
+    """Atlas priced at 1:2 would win KrisFlyer (control above). At the seeded
+    2:1 it earns 250 and loses anyway, so the flag would change nothing you
+    could see. With its link unverified, TravelOne wins; Atlas keeps its
+    verified 500 EDGE Miles and its verified routes (Accor and Air India, 250
+    each at 2:1), but has no KrisFlyer destination and is not a candidate
+    there."""
+    result = rank_cards_for_spend(
+        atlas_at_one_to_two(snapshot),
         amount_inr=10_000,
         category=SpendCategory.TRAVEL,
         card_ids=_ids(snapshot, "Atlas", "TravelOne"),
@@ -128,15 +148,24 @@ def test_an_unverified_transfer_cannot_win_its_program(snapshot: CatalogSnapshot
     )
     by_name = {o.card_name: o for o in result.ranked}
     assert by_name["Atlas"].points_earned == 500
-    assert by_name["Atlas"].destinations == ()
-    assert by_name["Atlas"].best_for == ()
+    assert [(d.program_name, d.partner_units) for d in by_name["Atlas"].destinations] == [
+        ("ALL - Accor Live Limitless", 250),
+        ("Maharaja Club", 250),
+    ]
+    assert _program(snapshot, "KrisFlyer") not in by_name["Atlas"].best_for
+    program_names = {p.id: p.program_name for p in snapshot.partners}
+    assert {o.card_name: [program_names[p] for p in o.best_for] for o in result.ranked} == {
+        "TravelOne": ["ALL - Accor Live Limitless", "KrisFlyer", "Marriott Bonvoy"],
+        "Atlas": ["Maharaja Club"],
+    }
     assert _withheld(result) == {("Atlas", "KrisFlyer")}
 
     kf = next(v for v in result.program_verdicts if v.program_name == "KrisFlyer")
     assert kf.winner is not None
     assert (kf.winner.card_name, kf.winner.partner_units) == ("TravelOne", 400)
     assert kf.runner_up is None
-    assert result.overall_pick == _ids(snapshot, "TravelOne")[0]
+    # No single answer: Atlas is the only card here that reaches Air India.
+    assert result.overall_pick is None
 
 
 def test_with_a_program_chosen_an_unverified_route_is_withheld_not_unroutable(

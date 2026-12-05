@@ -36,9 +36,21 @@
   currency_name: HDFC Reward Points (Regalia tier)
   issuer: HDFC
   expiry_rules: 2 years from earning
-  source: market knowledge — Regalia-tier transfer entitlement differs from Infinia tier
-  verified_on: 2026-07-04
-  needs_verification: true
+  # VERIFIED 2026-11-22 from HDFC's own documents. Expiry: the MITC's 2-year
+  # default applies, because Regalia Gold is not on its 3-year exception
+  # list. A separate pool from hdfc-rp-premium: different expiry (2 vs 3
+  # years) and a different SmartBuy redemption column (SmartBuy offer 15282
+  # p.3 values "Regalia" points at ₹0.50, Infinia/Diners Black at ₹1).
+  # Its transfer ratios are on the transfer_links rows, each with its own
+  # source.
+  source: >-
+    HDFC Bank MITC for Credit Cards (v4.18, updated 11 Nov 2026) p.23 (a)
+    "Reward Points/CashPoints are valid only for 2 years from the date of
+    accumulation … except for Infinia / Infinia (Metal Edition)/ Diners Black
+    Metal Edition/ Diners Black Card/ BizBlack Metal Card for which reward
+    points are valid for 3 years" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+  verified_on: 2026-11-22
+  needs_verification: false
 
 - slug: hsbc-reward-points
   currency_name: HSBC Reward Points
@@ -57,17 +69,53 @@
 - slug: axis-edge-miles
   currency_name: EDGE Miles
   issuer: Axis
-  expiry_rules: No expiry while card is active
-  source: docs/research/singapore_airlines_krisflyer_indian_credit_card_research_v1.md §1 (Atlas)
-  verified_on: 2026-07-04
+  # RE-SOURCED 2026-12-04 to Axis's MITC (coverage dossier axis.md §3). It
+  # states no expiry date, and two ways points are lost (p.40): "Effective
+  # 1st Oct 2025, the bank shall forfeit any unredeemed EDGE REWARD
+  # Points/Miles 30 days after the customer's credit card closure or if the
+  # minimum amount due on the customer's credit card remains outstanding for
+  # more than 90 days." The SAME document's general rewards clause (p.39)
+  # says otherwise on closure: "all unused Reward/ Cashback then accrued
+  # shall automatically be forfeited immediately after voluntary or
+  # involuntary cancellation". The text below shows the user both rather
+  # than promise a 30-day grace Axis's own terms contradict.
+  # Its ₹0.20-per-point and ₹1-per-mile figures (p.45) turn a NEGATIVE
+  # balance into a statement debit. They are not what a point is worth and
+  # must not be used as a valuation.
+  expiry_rules: >-
+    No expiry date stated. Lost when the card is closed (Axis's terms say
+    both immediately and 30 days after, so redeem first), or once the
+    minimum due has been unpaid for more than 90 days
+  source: >-
+    Axis MITC for credit cards pp.39-40 https://www.axis.bank.in/docs/default-source/default-document-library/mitc-credit-cards.pdf (read 2026-12-04)
+  verified_on: 2026-12-04
   needs_verification: false
 
 - slug: axis-edge-rewards
   currency_name: EDGE Rewards
   issuer: Axis
-  expiry_rules: No expiry while card is active
-  source: docs/research/singapore_airlines_krisflyer_indian_credit_card_research_v1.md §1; sole holder is now Magnus Burgundy (2026-07-04 scope decision) — its 5:4 Group-A entitlement lives on this currency's links
-  verified_on: 2026-07-04
+  # Sole holder in this catalog: Magnus for Burgundy (2026-07-04 scope
+  # decision). Its transfer entitlement lives on this currency's links.
+  # RE-SOURCED 2026-12-04 to Axis's MITC (coverage dossier axis.md §3). It
+  # states no expiry date, and two ways points are lost (p.40): "Effective
+  # 1st Oct 2025, the bank shall forfeit any unredeemed EDGE REWARD
+  # Points/Miles 30 days after the customer's credit card closure or if the
+  # minimum amount due on the customer's credit card remains outstanding for
+  # more than 90 days." The SAME document's general rewards clause (p.39)
+  # says otherwise on closure: "all unused Reward/ Cashback then accrued
+  # shall automatically be forfeited immediately after voluntary or
+  # involuntary cancellation". The text below shows the user both rather
+  # than promise a 30-day grace Axis's own terms contradict.
+  # Its ₹0.20-per-point and ₹1-per-mile figures (p.45) turn a NEGATIVE
+  # balance into a statement debit. They are not what a point is worth and
+  # must not be used as a valuation.
+  expiry_rules: >-
+    No expiry date stated. Lost when the card is closed (Axis's terms say
+    both immediately and 30 days after, so redeem first), or once the
+    minimum due has been unpaid for more than 90 days
+  source: >-
+    Axis MITC for credit cards pp.39-40 https://www.axis.bank.in/docs/default-source/default-document-library/mitc-credit-cards.pdf (read 2026-12-04)
+  verified_on: 2026-12-04
   needs_verification: false
 
 - slug: amex-mr

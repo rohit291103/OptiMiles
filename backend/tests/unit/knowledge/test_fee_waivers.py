@@ -186,12 +186,13 @@ def test_a_no_waiver_row_has_no_exclusions(snapshot: CatalogSnapshot, card_name:
 @pytest.mark.parametrize(
     ("slug", "flagged"),
     [
-        # HDFC states the window as "12 billing cycles of your anniversary
-        # year" (Regalia Gold fees page) — how cycles align to the renewal is
-        # unstated, so the month-only subset proof is not established.
-        ("hdfc-infinia", True),
-        ("hdfc-diners-black", True),
-        ("hdfc-regalia-gold", True),
+        # HDFC: verified 2026-11-22 (user decision D1, coverage dossier
+        # hdfc.md). How HDFC's "12 billing cycles of your anniversary year"
+        # line up with the renewal is issuer-silent, not unknown; the
+        # conditions text tells the user counts near the start may differ.
+        ("hdfc-infinia", False),
+        ("hdfc-diners-black", False),
+        ("hdfc-regalia-gold", False),
         # Service guide "exceeds ₹800,000" vs KFS "₹800,000 or more"; and
         # "eligible spend" undefined.
         ("hsbc-travelone", True),

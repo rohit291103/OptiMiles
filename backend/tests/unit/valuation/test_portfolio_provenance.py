@@ -157,7 +157,9 @@ def test_category_cells_follow_the_row_that_supplied_the_rate(
 # nothing upstream of the rate can taint it.
 
 KRISFLYER = seed_id("partner", "krisflyer")
-ATLAS_KF = seed_id("transfer_link", "axis-edge-miles:krisflyer")  # 1:2
+ATLAS_KF = seed_id("transfer_link", "axis-edge-miles:krisflyer")  # 2:1
+BURGUNDY = seed_id("card", "axis-magnus-burgundy")
+BURGUNDY_KF = seed_id("transfer_link", "axis-edge-rewards:krisflyer")  # 5:2
 TRAVELONE_KF = seed_id("transfer_link", "hsbc-reward-points:krisflyer")  # 1:1
 
 
@@ -196,14 +198,19 @@ def test_without_a_programme_a_flagged_link_taints_no_rate(snapshot: CatalogSnap
     assert all(r.miles_per_100 is None for r in atlas.earn_rules)
     assert not any(r.needs_verification for r in atlas.earn_rules)
     assert not any(m.needs_verification for m in atlas.milestones)
-    # The link itself is still shown, and still labelled.
-    assert [link.needs_verification for link in atlas.transfer_links] == [True]
+    # The link itself is still shown, and still labelled; Atlas's other
+    # links (verified 2026-12-04) are not.
+    assert {link.program_name: link.needs_verification for link in atlas.transfer_links} == {
+        "ALL - Accor Live Limitless": False,
+        "KrisFlyer": True,
+        "Maharaja Club": False,
+    }
 
 
 def test_a_flagged_currency_taints_its_priced_figures(snapshot: CatalogSnapshot) -> None:
     hdfc_premium = seed_id("currency", "hdfc-rp-premium")
     priced = _card(_priced(snapshot, [INFINIA], {hdfc_premium}), INFINIA)
-    assert len(priced.earn_rules) == 3  # default, travel, fuel
+    assert len(priced.earn_rules) == 5  # default, travel, fuel, groceries, utilities
     assert all(r.needs_verification for r in priced.earn_rules)
     unpriced = _card(_build(snapshot, [INFINIA], {hdfc_premium}), INFINIA)
     assert not any(r.needs_verification for r in unpriced.earn_rules)
@@ -245,11 +252,16 @@ def test_partner_reach_is_flagged_by_any_contributing_link_or_the_partner(
 
 
 def test_an_unverified_would_be_winner_withholds_the_leader(snapshot: CatalogSnapshot) -> None:
-    """Default category, KrisFlyer miles/₹100: Infinia 3.33 × 1/1 = 3.33,
-    Atlas 2.00 × 2/1 = 4.00. Atlas would win — but its link is flagged, so
-    there is no verified leader. Crowning Infinia instead would highlight the
-    smaller number beside a larger one and call it the winner."""
-    default = _category(_priced(snapshot, [INFINIA, ATLAS], {ATLAS_KF}), SpendCategory.DEFAULT)
+    """Default category, KrisFlyer miles/₹100: TravelOne 2.00 × 1/1 = 2.00,
+    Magnus for Burgundy 6.00 × 2/5 = 2.40. Burgundy would win — but its link
+    is flagged, so there is no verified leader. Crowning TravelOne instead
+    would highlight the smaller number beside a larger one and call it the
+    winner. (Atlas, then Burgundy against Infinia, played this part until
+    Axis's 2027 terms cut them: Burgundy's 2.40 no longer beats Infinia's
+    3.33.)"""
+    default = _category(
+        _priced(snapshot, [TRAVELONE, BURGUNDY], {BURGUNDY_KF}), SpendCategory.DEFAULT
+    )
     assert default.leader_card_id is None
     assert default.leader_withheld_unverified is True
 
@@ -257,10 +269,10 @@ def test_an_unverified_would_be_winner_withholds_the_leader(snapshot: CatalogSna
 def test_a_verified_winner_still_leads_over_a_flagged_runner_up(
     snapshot: CatalogSnapshot,
 ) -> None:
-    """Travel: Infinia 16.65 × 1/1 = 16.65 beats Atlas 5.00 × 2/1 = 10.00.
-    The flagged row loses on its own (unverified) number, so the verified
-    winner's lead does not rest on it being right."""
-    travel = _category(_priced(snapshot, [INFINIA, ATLAS], {ATLAS_KF}), SpendCategory.TRAVEL)
+    """Travel: Infinia 16.65 × 1/1 = 16.65 beats Magnus for Burgundy 30.00 ×
+    2/5 = 12.00. The flagged row loses on its own (unverified) number, so the
+    verified winner's lead does not rest on it being right."""
+    travel = _category(_priced(snapshot, [INFINIA, BURGUNDY], {BURGUNDY_KF}), SpendCategory.TRAVEL)
     assert travel.leader_card_id == INFINIA
     assert travel.leader_withheld_unverified is False
 

@@ -14,8 +14,17 @@
 # - CORRECTED from the previous seed pass: Maharaja Club from HDFC premium
 #   tier is 2:1, not 1:1; HDFC→KrisFlyer processing is ~7 working days, not
 #   1-5; Magnus standard's 5:2 replaced by Magnus Burgundy's 5:4.
-# - Axis REMOVED Marriott Bonvoy, Accor and Qatar on 2026-04-02 — no Axis
-#   rows to the hotel programs, deliberately.
+# - Axis REMOVED Marriott Bonvoy, Accor and Qatar on 2026-04-02. Accor and
+#   Qatar are back on Axis's current Travel EDGE T&C (read 2026-12-04); its
+#   Marriott row is commented out, so there is no Axis → Bonvoy row,
+#   deliberately.
+#
+# Axis rows (coverage dossier axis.md, S3): Axis states processing time in
+# working days (Mon–Fri). processing_days_* are calendar days, so these rows
+# hold the worst case, a request placed on a Friday: n working days end
+# n + 2·ceil(n/5) calendar days later (10 → 14, 5 → 7, 1 → 3). Each Axis
+# max_transfer_points is the currency's Group A cap, which every Group A
+# partner SHARES; a plan transfers to one program, so per plan it is exact.
 
 # ── KrisFlyer (primary program) ───────────────────────────────────────────
 
@@ -85,68 +94,96 @@
 
 - currency: axis-edge-miles
   partner: krisflyer
-  ratio_from: 1
-  ratio_to: 2
+  # VERIFIED 2026-12-04 against Axis's Travel EDGE "Terms & Conditions for
+  # Points/Miles Transfer Program" (coverage dossier axis.md, S3):
+  #   group   — Group A list: "Singapore Airlines (Krisflyer)"
+  #   ratio   — the table's Atlas column says 1:2 TODAY. Seeded at the 2027
+  #             ratio instead, from Axis's Atlas notice (S1): "Effective
+  #             01-01-2027 … For Group A: 2 EDGE Miles = 1 Partner Mile/
+  #             Point". A plan transfers at the end of its horizon, so on
+  #             2026-12-04 every plan's transfer lands after 1 Jan 2027
+  #             (axis.md A1). A holder who transfers before then gets 1:2,
+  #             four times more: the seed under-promises until 31 Dec 2026.
+  #   cap     — Atlas, "Annual Capping for partners in Group A per customer
+  #             id": 30,000 a calendar year, SHARED by every Group A partner
+  #             (Group B 1,20,000; 1,50,000 overall)
+  #   minimum — "The minimum EDGE MILES required for transfer request is 500."
+  #   timing  — KrisFlyer "Upto 10 working days" (Mon–Fri): 14 calendar days
+  #             for a request placed on a Friday
+  #   fee     — NOT stated in the T&C page, the MITC or the schedule of
+  #             charges. ₹199 + GST ≈ ₹235 is the secondary guides' figure,
+  #             kept as HDFC's blog-sourced figures are (hdfc.md D2). Not
+  #             confirmed by Axis either way. If it is wrong, a plan's fee
+  #             total and the cost term of its ranking are wrong; its miles
+  #             are not (no ratio, cap or minimum depends on the fee).
+  ratio_from: 2
+  ratio_to: 1
   min_transfer_points: 500
   max_transfer_points: 30000
   transfer_fee_inr: 235
-  processing_days_min: 1
-  processing_days_max: 3
+  processing_days_min: 0
+  processing_days_max: 14
   notes: >-
-    Group A hard cap — 30,000 EDGE Miles per calendar year, i.e. max 60,000
-    KrisFlyer miles/year through this avenue. Ratio survived the Apr-2026
-    devaluation (confirmed post-deval by rivo.pe + pointsmath). Fee ₹199+GST
-    ≈ ₹235 per transfer (pointsmath) — VERIFY exact amount. NOTE: Atlas is
-    discontinued for NEW applicants (2026) — existing holders keep benefits;
-    flagged for Stage 7's one-new-card archetype.
-  # RE-CHECKED 2026-11-06 — still secondary-only, so still flagged. The Axis
-  # 2026-09-23 Travel EDGE reshuffle (Accor back, Air India / Flying Blue /
-  # Qantas moved into Group A, Avios cut) left KrisFlyer in Group A at 1:2
-  # with the 30,000 EDGE Miles/yr Atlas cap (cardexpress.in, checked against
-  # the Travel EDGE portal 2026-09-23). Fee ₹199 + GST and a 500-EDGE-Mile
-  # minimum are the consensus of secondary guides. Issuer pages could not be
-  # read: the Travel EDGE T&C is rendered client-side and the old
-  # axisbank.com/miles-transfer URL now redirects to a sitemap.
+    Atlas transfers to KrisFlyer at 2 EDGE Miles to 1 mile from 1 Jan 2027
+    (1:2 until then). Group A cap: 30,000 EDGE Miles a calendar year, shared
+    with every other Group A partner, so at most 15,000 KrisFlyer miles a
+    year. Minimum 500 EDGE Miles; up to 10 working days. Fee ₹199 + GST
+    (secondary; Axis's documents don't state it). Atlas is closed to new
+    applicants; existing holders keep it.
   source: >-
-    pointsmath.com/axis-bank-transfer-partners (2026-06-21); rivo.pe Axis
-    rewards guide 2026; cardexpress.in/articles/axis-edge-transfer-partners-group-a-group-b
-    (2026-09-23); livefromalounge.com/axis-bank-travel-edge-rewards-reshuffle-2026/ ;
-    research doc §1–2
-  verified_on: 2026-11-06
-  needs_verification: true
+    Axis Travel EDGE "Terms & Conditions for Points/Miles Transfer Program"
+    https://traveledge.axis.bank.in/travel/common/termsandcondition (read
+    2026-12-04): partner table, Group A list, caps, minimum, processing time
+    ; 2027 ratio: Axis "Important updates to your ATLAS Credit Card",
+    effective 01-01-2027 "For Group A: 2 EDGE Miles = 1 Partner Mile/ Point"
+    (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-axis-atlas-credit-card.pdf)
+    ; fee only: pointsmath.com/axis-bank-transfer-partners (2026-06-21)
+  verified_on: 2026-12-04
+  needs_verification: false
 
 - currency: axis-edge-rewards
   partner: krisflyer
+  # VERIFIED 2026-12-04 against Axis's own documents (axis.md, S3 and S4).
+  # Magnus for Burgundy replaces standard Magnus in this catalog (scope
+  # decision 2026-07-04); its entitlement lives on this currency's links.
+  #   group   — S3 Group A list: "Singapore Airlines (Krisflyer)"
+  #   ratio   — DEVALUED from 5:4. S3's "Magnus for Burgundy Credit Card"
+  #             column says 5:4 TODAY; Axis's Burgundy notice (S4) says
+  #             "Effective 01-01-2027" Group A is "5 EDGE REWARD Points= 2
+  #             Partner Miles/ Points". Seeded at 5:2 now, for the Atlas
+  #             row's reason (axis.md A1). Until 31 Dec 2026 the seed
+  #             under-promises by half.
+  #   cap     — S4 Group A "1.5 Lakh EDGE REWARD Points" a calendar year from
+  #             2027 (S3: 2,00,000 today), SHARED by every Group A partner
+  #   minimum — CORRECTED from 500: "The minimum EDGE REWARD Points required
+  #             for transfer request is 300." (S3)
+  #   timing  — KrisFlyer "Upto 10 working days": 14 calendar days
+  #   fee     — as the Atlas row: Axis states none; ₹199 + GST is secondary
+  # The card's own rows are still flagged (axis.md A4), so this link reaches
+  # no recommendation until they clear.
   ratio_from: 5
-  ratio_to: 4
-  min_transfer_points: 500
-  max_transfer_points: 200000
+  ratio_to: 2
+  min_transfer_points: 300
+  max_transfer_points: 150000
   transfer_fee_inr: 235
-  processing_days_min: 1
-  processing_days_max: 3
+  processing_days_min: 0
+  processing_days_max: 14
   notes: >-
-    MAGNUS BURGUNDY tier (replaces standard Magnus in this catalog per user
-    scope decision 2026-07-04): 5:4 to Group A partners — double the standard
-    Magnus 5:2. Group A cap 2,00,000 EDGE RP/calendar year (Group B 8L, 10L
-    total across groups — only Group A modeled; KrisFlyer is Group A). Fee
-    ₹199+GST ≈ ₹235 — VERIFY. Min transfer unconfirmed.
-  # RE-CHECKED 2026-11-06 — still flagged.
-  #   ISSUER-CONFIRMED: KrisFlyer is a Group A partner, and Group A is capped
-  #   at "maximum of 2 lakh EDGE REWARD Points cumulatively" per calendar year
-  #   (Axis "Revision of … MAGNUS for Burgundy … Terms & Conditions", w.e.f.
-  #   2024-04-20, text extracted from axis.bank.in).
-  #   SECONDARY ONLY: the 5:4 ratio. After the 2026-09-23 reshuffle,
-  #   cardexpress.in still lists Burgundy at 5:4 with the 2L Group A cap, but
-  #   some blogs report Burgundy cut to 5:2 for SOME partners (Avios, Accor) —
-  #   no source reports a KrisFlyer change. The revision PDF does not state
-  #   ratios, and the Travel EDGE T&C could not be read.
+    Magnus for Burgundy transfers to KrisFlyer at 5 EDGE Reward Points to 2
+    miles from 1 Jan 2027 (5:4 until then). Group A cap from 2027: 1,50,000
+    points a calendar year, shared with every other Group A partner, so at
+    most 60,000 KrisFlyer miles a year. Minimum 300 points; up to 10 working
+    days. Fee ₹199 + GST (secondary; Axis's documents don't state it).
   source: >-
-    Axis Magnus for Burgundy T&C revision (Group A membership + 2L cap)
-    https://www.axis.bank.in/docs/default-source/default-document-library/credit-cards/magnus-for-burgundy-terms-and-conditions.pdf
-    ; cardexpert.in Magnus Burgundy review (2025-01-18) + pointsmath.com Axis
-    table (2026-06-21) + cardexpress.in Group A/B article (2026-09-23) for 5:4
-  verified_on: 2026-11-06
-  needs_verification: true
+    Axis Travel EDGE "Terms & Conditions for Points/Miles Transfer Program"
+    https://traveledge.axis.bank.in/travel/common/termsandcondition (read
+    2026-12-04): Group A list, minimum, processing time
+    ; 2027 ratio and cap: Axis "Important updates to your MAGNUS for
+    BURGUNDY Credit Card", effective 01-01-2027
+    (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-magnus-burgundy-credit-card.pdf)
+    ; fee only: pointsmath.com/axis-bank-transfer-partners (2026-06-21)
+  verified_on: 2026-12-04
+  needs_verification: false
 
 - currency: amex-mr
   partner: krisflyer
@@ -162,9 +199,9 @@
   needs_verification: false
 
 # ── Maharaja Club (secondary program) ────────────────────────────────────
-# Still deliberately sparse — only the best-documented link. HSBC (1:1) and
-# Regalia (100:33) links exist in the wild; adding them is a tracked next
-# step once verified, not an oversight.
+# Still deliberately sparse. HSBC (1:1) and Regalia (100:33) links exist in
+# the wild; adding them is a tracked next step once verified, not an
+# oversight. The Axis rows were added 2026-12-04 from Axis's own T&C.
 
 - currency: hdfc-rp-premium
   partner: maharaja-club
@@ -179,6 +216,64 @@
     pointsmath HDFC table says 100:50 with 48-96h processing.
   source: pointsmath.com/hdfc-bank-points-transfer-partners (updated 2026-06-21)
   verified_on: 2026-07-04
+  needs_verification: false
+
+- currency: axis-edge-miles
+  partner: maharaja-club
+  # ADDED 2026-12-04 from Axis's Travel EDGE transfer T&C (axis.md, S3).
+  # "Air India (Maharaja Club)" is in Group A. The Atlas column says 1:2
+  # today; seeded at the 2027 Group A ratio, 2:1, for the KrisFlyer row's
+  # reasons (axis.md A1). Cap and minimum as that row; "Upto 5 working
+  # days" = 7 calendar days. Fee: secondary (see the KrisFlyer row).
+  ratio_from: 2
+  ratio_to: 1
+  min_transfer_points: 500
+  max_transfer_points: 30000
+  transfer_fee_inr: 235
+  processing_days_min: 0
+  processing_days_max: 7
+  notes: >-
+    Atlas transfers to Air India Maharaja Club at 2 EDGE Miles to 1 point
+    from 1 Jan 2027 (1:2 until then). Shares Atlas's Group A cap of 30,000
+    EDGE Miles a calendar year with KrisFlyer and the other Group A
+    partners. Minimum 500 EDGE Miles; up to 5 working days. Fee ₹199 + GST
+    (secondary).
+  source: >-
+    Axis Travel EDGE "Terms & Conditions for Points/Miles Transfer Program"
+    https://traveledge.axis.bank.in/travel/common/termsandcondition (read
+    2026-12-04) ; 2027 ratio: Axis "Important updates to your ATLAS Credit
+    Card" (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-axis-atlas-credit-card.pdf)
+    ; fee only: pointsmath.com/axis-bank-transfer-partners (2026-06-21)
+  verified_on: 2026-12-04
+  needs_verification: false
+
+- currency: axis-edge-rewards
+  partner: maharaja-club
+  # ADDED 2026-12-04 from Axis's own documents. S3: "Air India (Maharaja
+  # Club)" is Group A; the "Magnus for Burgundy Credit Card" column says 5:4
+  # today. Seeded at S4's 2027 Group A terms, 5:2 and 1,50,000 a year
+  # (shared), for the KrisFlyer row's reason. Minimum 300; "Upto 5 working
+  # days" = 7 calendar days. Fee: secondary.
+  ratio_from: 5
+  ratio_to: 2
+  min_transfer_points: 300
+  max_transfer_points: 150000
+  transfer_fee_inr: 235
+  processing_days_min: 0
+  processing_days_max: 7
+  notes: >-
+    Magnus for Burgundy transfers to Air India Maharaja Club at 5 EDGE Reward
+    Points to 2 points from 1 Jan 2027 (5:4 until then). Shares the Group A
+    cap of 1,50,000 points a calendar year. Minimum 300 points; up to 5
+    working days. Fee ₹199 + GST (secondary).
+  source: >-
+    Axis Travel EDGE "Terms & Conditions for Points/Miles Transfer Program"
+    https://traveledge.axis.bank.in/travel/common/termsandcondition (read
+    2026-12-04) ; 2027 ratio and cap: Axis "Important updates to your MAGNUS
+    for BURGUNDY Credit Card"
+    (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-magnus-burgundy-credit-card.pdf)
+    ; fee only: pointsmath.com/axis-bank-transfer-partners (2026-06-21)
+  verified_on: 2026-12-04
   needs_verification: false
 
 # ── Marriott Bonvoy (hotel) ───────────────────────────────────────────────
@@ -246,8 +341,9 @@
   needs_verification: false
 
 # ── Accor ALL (hotel) ─────────────────────────────────────────────────────
-# No Amex row (Accor is not an Amex MR India partner) and no Axis rows
-# (removed 2026-04-02) — absences are deliberate.
+# No Amex row (Accor is not an Amex MR India partner) — deliberate. Axis
+# removed Accor on 2026-04-02 and has since put it back in Group A; its rows
+# are at the end of this section.
 
 - currency: hdfc-rp-premium
   partner: accor-all
@@ -258,8 +354,18 @@
   processing_days_min: 0
   processing_days_max: 1
   notes: Devalued from 1:1 to 2:1 in HDFC's transfer-program revamp (cardinsider)
-  source: pointsmath.com/hdfc-bank-points-transfer-partners (updated 2026-06-21); cardinsider.com HDFC revamp coverage
-  verified_on: 2026-07-04
+  # RE-SOURCED 2026-11-22 to the issuer: the Infinia Reward Points T&C states
+  # the 2:1. It is Infinia-branded; Diners Black Metal shares this currency,
+  # so applying it to DCB is an inference until DCB's own T&C is in hand
+  # (coverage dossier hdfc.md, N2). Minimum, fee and timing are still
+  # pointsmath's.
+  source: >-
+    HDFC Infinia Reward Points T&C cl.13 "Effective 15th Jan'24, 2 Reward
+    Points will be converted to 1 Loyalty Point for Turkish Miles, Accor and
+    Avianca Life Miles" (docs/TnC-docs/HDFC/rewards-points-program-terms-and-conditions.pdf)
+    ; minimum/fee/timing: pointsmath.com/hdfc-bank-points-transfer-partners
+    (updated 2026-06-21)
+  verified_on: 2026-11-22
   needs_verification: false
 
 - currency: hdfc-rp-regalia
@@ -295,6 +401,60 @@
     https://www.hsbc.bank.in/credit-cards/how-to-redeem-credit-card-reward-points/
     (2026-11-06)
   verified_on: 2026-11-06
+  needs_verification: false
+
+- currency: axis-edge-miles
+  partner: accor-all
+  # ADDED 2026-12-04 from Axis's Travel EDGE transfer T&C (axis.md, S3).
+  # "All - The limitless hotel loyalty programme" is in Group A. Atlas
+  # column: 2:1, today and, as a Group A partner, from 1 Jan 2027 (S1). Cap
+  # and minimum as the KrisFlyer row; "Upto 1 working day" = 3 calendar
+  # days. Fee: secondary.
+  ratio_from: 2
+  ratio_to: 1
+  min_transfer_points: 500
+  max_transfer_points: 30000
+  transfer_fee_inr: 235
+  processing_days_min: 0
+  processing_days_max: 3
+  notes: >-
+    Atlas transfers to Accor Live Limitless at 2 EDGE Miles to 1 point.
+    Shares Atlas's Group A cap of 30,000 EDGE Miles a calendar year with
+    KrisFlyer and the other Group A partners. Minimum 500 EDGE Miles; up to
+    1 working day. Fee ₹199 + GST (secondary).
+  source: >-
+    Axis Travel EDGE "Terms & Conditions for Points/Miles Transfer Program"
+    https://traveledge.axis.bank.in/travel/common/termsandcondition (read
+    2026-12-04) ; fee only: pointsmath.com/axis-bank-transfer-partners (2026-06-21)
+  verified_on: 2026-12-04
+  needs_verification: false
+
+- currency: axis-edge-rewards
+  partner: accor-all
+  # ADDED 2026-12-04 from Axis's own documents. S3: ALL is Group A, and the
+  # "Magnus for Burgundy Credit Card" column says 5:2 already. S4's 2027
+  # Group A terms keep 5:2 and cut the shared cap to 1,50,000 a year.
+  # Minimum 300; "Upto 1 working day" = 3 calendar days. Fee: secondary.
+  ratio_from: 5
+  ratio_to: 2
+  min_transfer_points: 300
+  max_transfer_points: 150000
+  transfer_fee_inr: 235
+  processing_days_min: 0
+  processing_days_max: 3
+  notes: >-
+    Magnus for Burgundy transfers to Accor Live Limitless at 5 EDGE Reward
+    Points to 2 points. Shares the Group A cap, 1,50,000 points a calendar
+    year from 2027. Minimum 300 points; up to 1 working day. Fee ₹199 + GST
+    (secondary).
+  source: >-
+    Axis Travel EDGE "Terms & Conditions for Points/Miles Transfer Program"
+    https://traveledge.axis.bank.in/travel/common/termsandcondition (read
+    2026-12-04) ; 2027 cap: Axis "Important updates to your MAGNUS for
+    BURGUNDY Credit Card"
+    (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-magnus-burgundy-credit-card.pdf)
+    ; fee only: pointsmath.com/axis-bank-transfer-partners (2026-06-21)
+  verified_on: 2026-12-04
   needs_verification: false
 
 # sbi-cashback-inr: NO rows here, by design (the negative case).

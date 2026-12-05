@@ -55,28 +55,37 @@ def test_each_card_lists_every_destination_and_what_it_becomes(
 def test_one_card_that_wins_everywhere_is_the_overall_pick(
     snapshot: CatalogSnapshot,
 ) -> None:
-    """Travel: Infinia wins KrisFlyer (1,665 vs Atlas 1,000), Bonvoy and
-    Accor (832 vs TravelOne 400) and Maharaja (only route) → one answer."""
+    """Travel, Infinia + Regalia Gold + TravelOne. Regalia Gold has no travel
+    rule, so it earns its base 2.50 → 250 RP. Infinia wins KrisFlyer (1,665
+    vs TravelOne 400, Regalia 250 × 2:1 = 125), Bonvoy (832 vs 400 vs
+    floor(82.5) = 82), Accor (832 vs 400 vs 125) and Maharaja (only route)
+    → one answer.
+
+    (This used the Infinia/Atlas/TravelOne wallet until 2026-12-04. Atlas
+    now reaches Air India, placing 2nd there, so it ties TravelOne on best
+    placing and name order decides: the rule below could not show.)"""
     result = rank_cards_for_spend(
         snapshot,
         amount_inr=10_000,
         category=SpendCategory.TRAVEL,
-        card_ids=_ids(snapshot, *WALLET),
+        card_ids=_ids(snapshot, "Infinia Metal", "Regalia Gold", "TravelOne"),
     )
     infinia_id = _ids(snapshot, "Infinia Metal")[0]
     assert result.overall_pick == infinia_id
     infinia = next(o for o in result.ranked if o.card_id == infinia_id)
     assert len(infinia.best_for) == 4
     # Order: by programs won (Infinia 4), then by best placing anywhere —
-    # Atlas is 2nd for KrisFlyer, TravelOne 2nd for Bonvoy/Accor (tie) →
-    # card name breaks it. Never by raw points across currencies.
-    assert [o.card_name for o in result.ranked] == ["Infinia Metal", "Atlas", "TravelOne"]
+    # TravelOne is 2nd for KrisFlyer, Bonvoy and Accor; Regalia Gold only
+    # 3rd. Best placing decides it, against name order (Regalia Gold <
+    # TravelOne). Never by raw points across currencies.
+    assert [o.card_name for o in result.ranked] == ["Infinia Metal", "TravelOne", "Regalia Gold"]
 
 
 def test_when_winners_differ_there_is_no_overall_pick(snapshot: CatalogSnapshot) -> None:
-    """Everyday spend: KrisFlyer → Atlas (2.00 × 1:2 = 400 vs Infinia 333,
-    TravelOne 200); Bonvoy & Accor → TravelOne (200 vs Infinia
-    floor(333/2) = 166); Maharaja → Infinia (166, only route)."""
+    """Everyday spend: KrisFlyer → Infinia (333 vs TravelOne 200, Atlas
+    200 × 2:1 = 100); Bonvoy & Accor → TravelOne (200 vs Infinia
+    floor(333/2) = 166, Atlas 100 for Accor); Maharaja → Infinia (166 vs
+    Atlas 100)."""
     result = rank_cards_for_spend(
         snapshot,
         amount_inr=10_000,
@@ -85,10 +94,10 @@ def test_when_winners_differ_there_is_no_overall_pick(snapshot: CatalogSnapshot)
     )
     assert result.overall_pick is None
     wins = {o.card_name: len(o.best_for) for o in result.ranked}
-    assert wins == {"TravelOne": 2, "Atlas": 1, "Infinia Metal": 1}
-    # TravelOne (2 wins) first; Atlas and Infinia (1 each, both 1st
-    # somewhere) by name.
-    assert [o.card_name for o in result.ranked] == ["TravelOne", "Atlas", "Infinia Metal"]
+    assert wins == {"TravelOne": 2, "Atlas": 0, "Infinia Metal": 2}
+    # Infinia and TravelOne (2 wins each, both 1st somewhere) by name; Atlas
+    # (no wins; 2nd at best, for Air India) last.
+    assert [o.card_name for o in result.ranked] == ["Infinia Metal", "TravelOne", "Atlas"]
 
 
 def test_a_single_card_is_the_pick_when_it_reaches_somewhere(
@@ -102,9 +111,12 @@ def test_a_single_card_is_the_pick_when_it_reaches_somewhere(
     )
     (atlas,) = result.ranked
     assert result.overall_pick == atlas.card_id
-    (only,) = atlas.destinations
-    # 200 EDGE Miles × 1:2 = 400 KrisFlyer miles; Atlas reaches nothing else.
-    assert (only.program_name, only.partner_units) == ("KrisFlyer", 400)
+    # 200 EDGE Miles × 2:1 = 100 in each of its three Group A programs.
+    assert [(d.program_name, d.partner_units) for d in atlas.destinations] == [
+        ("ALL - Accor Live Limitless", 100),
+        ("KrisFlyer", 100),
+        ("Maharaja Club", 100),
+    ]
 
 
 def test_a_tie_at_the_top_is_not_an_overall_pick(snapshot: CatalogSnapshot) -> None:
@@ -172,8 +184,9 @@ def test_tied_top_cards_share_first_place_in_the_order(snapshot: CatalogSnapshot
 def test_order_positions_are_dense_and_shared_only_on_equal_standing(
     snapshot: CatalogSnapshot,
 ) -> None:
-    """Everyday spend, Infinia + Atlas + TravelOne: TravelOne 2 wins, Atlas
-    and Infinia 1 win each (both first somewhere) → positions 1, 2, 2."""
+    """Everyday spend, Infinia + Atlas + TravelOne: Infinia and TravelOne 2
+    wins each (both first somewhere) share 1; Atlas, no wins, is 2 — dense,
+    not 3."""
     result = rank_cards_for_spend(
         snapshot,
         amount_inr=10_000,
@@ -181,9 +194,9 @@ def test_order_positions_are_dense_and_shared_only_on_equal_standing(
         card_ids=_ids(snapshot, *WALLET),
     )
     assert [(o.card_name, o.order_position) for o in result.ranked] == [
+        ("Infinia Metal", 1),
         ("TravelOne", 1),
         ("Atlas", 2),
-        ("Infinia Metal", 2),
     ]
 
 

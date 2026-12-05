@@ -11,11 +11,21 @@ month, horizon 8, required 90,000. Hand-computed claims:
   status_quo (all spend on Infinia, transfer cutoff month 6 = 8−1−ceil(10/30)):
       pts@6 = 20,000 + 7 × (6,660 + 999) = 73,613 → 1:1 = 73,613 miles
 
-  one_new_card (Burgundy; travel 30 pts/₹100, dining 6, cutoff 6 = 8−1−ceil(3/30)):
+  one_new_card on today's seed: none. Magnus for Burgundy is the strongest
+  earner (travel 30 pts/₹100 on Travel EDGE, dining 6; cutoff 6 =
+  8−1−ceil(14/30)), but Axis's 2027 terms transfer it at 5:2:
+      Burgundy pts@6 = 7 × 13,800 = 96,600 → × 2/5 = 38,640 miles
+      + idle Infinia balance 20,000 (1:1)         = 58,640 miles
+      58,640 < 73,613 → not an improvement, let alone a meaningful one (BR-02)
+
+  The archetype-composition, milestone and cap tests need an acquisition that
+  IS worth making, so they price Burgundy on the terms seeded until
+  2026-12-04 (`burgundy_on_2026_terms`: 5:4, 2,00,000 cap, ₹2L travel cap):
       Burgundy pts@6 = 7 × 13,800 = 96,600 ≤ 2L cap
         whole blocks of 5 → 96,600 sent → × 4/5 = 77,280 miles
       + idle Infinia balance 20,000 (1:1)             = 97,280 miles
       improvement 97,280 > 73,613 × 1.05 → meaningful (BR-02) ✓
+  That is a fixture for the generator, not a claim about the card.
 """
 
 from datetime import date
@@ -40,6 +50,7 @@ from app.knowledge.seed_catalog import seed_id
 from app.optimization.feasibility import assess_feasibility
 from app.optimization.strategies import generate_candidates
 from app.valuation.opportunities import enumerate_opportunities
+from tests.catalog_variants import atlas_at_one_to_two, burgundy_on_2026_terms
 
 TODAY = date(2026, 7, 4)
 
@@ -107,9 +118,10 @@ def test_status_quo_always_first_and_default_fixture_shape(
     snapshot: CatalogSnapshot,
 ) -> None:
     """BR-01: the existing-portfolio strategy is always generated first.
-    On this fixture the other archetypes collapse into two distinct plans
-    (1–2 candidates is a valid outcome for small wallets)."""
-    candidates = _generate(_context(snapshot))
+    On this fixture (Burgundy on its 2026 terms, module docstring) the other
+    archetypes collapse into two distinct plans (1–2 candidates is a valid
+    outcome for small wallets)."""
+    candidates = _generate(_context(burgundy_on_2026_terms(snapshot)))
     assert len(candidates) == 2
     assert candidates[0].archetype == StrategyArchetype.STATUS_QUO_OPTIMIZED
     assert candidates[0].cards_to_acquire == ()
@@ -134,8 +146,9 @@ def test_golden_status_quo_claim(snapshot: CatalogSnapshot) -> None:
 
 def test_golden_one_new_card_burgundy(snapshot: CatalogSnapshot) -> None:
     """The acquisition candidate routes both categories to Burgundy AND still
-    transfers the idle Infinia balance — the wallet keeps working."""
-    candidate = _generate(_context(snapshot))[1]
+    transfers the idle Infinia balance — the wallet keeps working. (Burgundy
+    on its 2026 terms, module docstring.)"""
+    candidate = _generate(_context(burgundy_on_2026_terms(snapshot)))[1]
     assert candidate.cards_to_acquire == (_card("axis-magnus-burgundy"),)
     assert candidate.claimed_total_miles == 97_280
     assert set(candidate.cards_used) == {_card("axis-magnus-burgundy"), _card("hdfc-infinia")}
@@ -149,34 +162,75 @@ def test_golden_one_new_card_burgundy(snapshot: CatalogSnapshot) -> None:
 
 def test_one_new_card_only_meaningful_improvements(snapshot: CatalogSnapshot) -> None:
     """BR-02: HSBC/Regalia additions don't beat the wallet's own rates (and both
-    Amex cards are acquirable: false) — Burgundy is the only justifiable
-    acquisition on this fixture."""
-    candidates = _generate(_context(snapshot))
+    Amex cards are acquirable: false) — with Burgundy on its 2026 terms it is
+    the only justifiable acquisition on this fixture."""
+    candidates = _generate(_context(burgundy_on_2026_terms(snapshot)))
     acquiring = [c for c in candidates if c.cards_to_acquire]
     assert {card for c in acquiring for card in c.cards_to_acquire} == {
         _card("axis-magnus-burgundy")
     }
 
 
+def test_on_todays_seed_no_acquisition_is_worth_making(snapshot: CatalogSnapshot) -> None:
+    """The real seed beside the variant above: at Axis's 2027 5:2, Burgundy
+    reaches 58,640 miles with the idle Infinia balance, below the wallet's own
+    73,613 (module docstring). Nothing else beats Infinia either, so the
+    honest answer on this fixture is the wallet alone."""
+    candidates = _generate(_context(snapshot))
+    assert [c.archetype for c in candidates] == [StrategyArchetype.STATUS_QUO_OPTIMIZED]
+    assert candidates[0].claimed_total_miles == 73_613
+
+
 # ── The Phase 4 requirement: discontinued cards are never acquired ────────
+
+
+def _atlas_temptations(snapshot: CatalogSnapshot) -> tuple[PlanningContext, ...]:
+    return (
+        _context(snapshot),
+        _context(snapshot, spend={SpendCategory.TRAVEL: 100_000}),
+        _context(snapshot, wallet={"hdfc-regalia-gold": 0}),
+    )
 
 
 def test_atlas_is_never_recommended_for_acquisition(snapshot: CatalogSnapshot) -> None:
     """Atlas (acquirable: false) must not appear in cards_to_acquire even
-    when its 1:2 KrisFlyer ratio would look attractive."""
+    when it would look attractive. Atlas is priced at its pre-2027 1:2 here
+    (tests/catalog_variants.py): at the seeded 2:1 the generator never wants
+    Atlas, so the guard would go untested. The control below proves these
+    contexts do tempt it."""
     atlas = _card("axis-atlas")
-    for context in (
-        _context(snapshot),
-        _context(snapshot, spend={SpendCategory.TRAVEL: 100_000}),
-        _context(snapshot, wallet={"hdfc-regalia-gold": 0}),
-    ):
+    for context in _atlas_temptations(atlas_at_one_to_two(snapshot)):
         for candidate in _generate(context):
             assert atlas not in candidate.cards_to_acquire
 
 
+def test_control_an_acquirable_atlas_would_be_acquired(snapshot: CatalogSnapshot) -> None:
+    """Positive control for the test above: the same contexts, with Atlas
+    made acquirable, DO acquire it. If this ever fails, the guard test has
+    stopped testing anything and needs a new temptation."""
+    atlas = _card("axis-atlas")
+    tempting = atlas_at_one_to_two(snapshot)
+    unguarded = tempting.model_copy(
+        update={
+            "cards": tuple(
+                c.model_copy(update={"acquirable": True}) if c.id == atlas else c
+                for c in tempting.cards
+            )
+        }
+    )
+    assert any(
+        atlas in candidate.cards_to_acquire
+        for context in _atlas_temptations(unguarded)
+        for candidate in _generate(context)
+    )
+
+
 def test_atlas_in_wallet_is_still_used(snapshot: CatalogSnapshot) -> None:
-    """Existing holders keep the card: in-wallet Atlas may be allocated.
-    (1 passenger = 45,000 required — within Atlas's 60,000-mile cap ceiling.)"""
+    """Existing holders keep the card: in-wallet Atlas may be allocated, and
+    as the only card every candidate uses it. (1 passenger = 45,000
+    required. At 2:1 Atlas's cap allows at most 15,000 KrisFlyer miles a
+    year, so these are best-effort plans; the test is about allocation, not
+    feasibility.)"""
     candidates = _generate(
         _context(
             snapshot,
@@ -259,7 +313,9 @@ def test_max_annual_fee_constraint(snapshot: CatalogSnapshot) -> None:
 
 
 def test_golden_milestone_diversion_beats_rate_greedy(snapshot: CatalogSnapshot) -> None:
-    """Watchout #3, milestone side. Wallet DCB + Burgundy, dining ₹140k/mo:
+    """Watchout #3, milestone side. Wallet DCB + Burgundy on its 2026 terms
+    (at 5:2 Burgundy's dining is worth 2.4 < 3.33, so nothing would tempt the
+    greedy pass), dining ₹140k/mo:
     pure rate-greedy sends dining to Burgundy (4.8 > 3.33 miles/₹100), but
     diverting it to DCB crosses the ₹4L quarterly milestone twice before the
     month-6 transfer cutoff:
@@ -270,7 +326,7 @@ def test_golden_milestone_diversion_beats_rate_greedy(snapshot: CatalogSnapshot)
     """
     candidates = _generate(
         _context(
-            snapshot,
+            burgundy_on_2026_terms(snapshot),
             spend={SpendCategory.TRAVEL: 40_000, SpendCategory.DINING: 140_000},
             wallet={"hdfc-diners-black": 0, "axis-magnus-burgundy": 0},
             constraints=NO_NEW_CARDS,
@@ -288,7 +344,9 @@ def test_golden_milestone_diversion_beats_rate_greedy(snapshot: CatalogSnapshot)
 
 
 def test_golden_cap_saturation_reroutes_spend(snapshot: CatalogSnapshot) -> None:
-    """Watchout #3, cap side. Wallet Infinia (20k) + Burgundy, travel ₹1L/mo:
+    """Watchout #3, cap side. Wallet Infinia (20k) + Burgundy on its 2026
+    terms (the 2027 5:2 makes Infinia win outright, so no cap would bind),
+    travel ₹1L/mo:
     all-on-Burgundy saturates its 2L annual transfer cap (7 × 31,800 =
     222,600 pts, 22,600 wasted). Rerouting dining to Infinia is worth more:
 
@@ -300,7 +358,7 @@ def test_golden_cap_saturation_reroutes_spend(snapshot: CatalogSnapshot) -> None
     """
     candidates = _generate(
         _context(
-            snapshot,
+            burgundy_on_2026_terms(snapshot),
             spend={SpendCategory.TRAVEL: 100_000, SpendCategory.DINING: 30_000},
             wallet={"hdfc-infinia": 20_000, "axis-magnus-burgundy": 0},
             constraints=NO_NEW_CARDS,
@@ -333,7 +391,8 @@ def test_cheapest_viable_tries_every_acquirable_card_not_just_the_best_rate(
 ) -> None:
     """1 passenger, empty wallet, horizon 12 (required 45,000): Diners Club
     Black Metal (₹10,000 fee) alone clears the goal at 84,249 miles — far
-    cheaper than Magnus (₹30,000, 121,440 miles). Hand-computed:
+    cheaper than Magnus (₹30,000, 60,000 miles: 11 × 13,800 = 151,800 points,
+    capped at 1,50,000 a year, × 2/5). Hand-computed:
 
       DCB solo (travel 16.65×, dining 3.33×, transfer cutoff month 10):
       claim@10 = 10 × (40,000×0.1665 + 30,000×0.0333) = 10 × 8,424.9 → 84,249
@@ -342,7 +401,7 @@ def test_cheapest_viable_tries_every_acquirable_card_not_just_the_best_rate(
     on fixtures where hill-climbing from every OTHER basin also converges
     away from it — proven by the sibling test below, which asserts the exact
     opposite absence on the default (higher-required) fixture. On THIS
-    fixture, DCB also happens to be `one_new_card`'s best-3rd-by-claim pick
+    fixture, DCB also happens to be `one_new_card`'s top pick by claim
     (dedup keeps first-in, so the surviving candidate may carry either
     label) — what matters is that the cheap, goal-clearing option is never
     silently dropped, which is exactly what BR-02 did before this change
@@ -371,22 +430,30 @@ def test_cheapest_viable_tries_every_acquirable_card_not_just_the_best_rate(
     assert transfer.points == 84_249
     assert transfer.planned_month == 10
 
-    # Magnus (₹30,000) also clears this fixture at a higher claim — both must
-    # coexist as distinct options, not have the cheap one pruned away.
+    # Magnus (₹30,000) also clears this fixture — both must coexist as
+    # distinct options, not have one pruned away. Its claim is where the real
+    # seed's 1,50,000-point Group A cap bites a plan: 151,800 earned, 150,000
+    # sent, × 2/5 = 60,000.
     acquired_cards = {c.cards_to_acquire[0] for c in candidates if len(c.cards_to_acquire) == 1}
     assert {_card("hdfc-diners-black"), _card("axis-magnus-burgundy")} <= acquired_cards
+    magnus = next(c for c in candidates if c.cards_to_acquire == (_card("axis-magnus-burgundy"),))
+    assert magnus.claimed_total_miles == 60_000
+    assert {t.from_card_id: t.points for t in magnus.transfer_plan} == {
+        _card("axis-magnus-burgundy"): 150_000
+    }
 
 
 def test_cheapest_viable_survives_br02_when_the_wallet_baseline_is_already_strong(
     snapshot: CatalogSnapshot,
 ) -> None:
     """The bug this whole archetype exists to fix: with a strong wallet
-    (Infinia + Atlas), status quo alone already claims 59,565 — so Diners
-    Club Black Metal's 51,282-mile claim (still clearing the 45,000 target)
-    FAILS one_new_card's ≥5%-over-baseline gate (BR-02) and would vanish
-    without the cheapest_viable exemption, leaving Magnus (₹30,000) as the
-    only acquisition a user ever sees, even though a ₹10,000 card also
-    works. Hand-computed: DCB solo, travel 16.65×/dining 3.33×/online
+    (Infinia + Atlas), status quo alone already claims 51,282 (all on
+    Infinia; Atlas at 2:1 adds nothing) — so Diners Club Black Metal's
+    identical 51,282-mile claim (still clearing the 45,000 target) FAILS
+    one_new_card's ≥5%-over-baseline gate (BR-02) and would vanish without
+    the cheapest_viable exemption, leaving a user who could add a ₹10,000
+    card that works with no acquisition offered at all. Hand-computed: DCB
+    solo (and Infinia, at the same rates), travel 16.65×/dining 3.33×/online
     3.33×/groceries 3.33×/utilities 3.33×, cutoff month 6 (8−1−ceil(10/30)):
       pts@6 = 7 × (30,000×.1665 + 20,000×.0333×3 + 15,000×.0333)
             = 7 × (4,995 + 1,998 + 499.5) → floored per-month = 7 × 7,326 = 51,282
@@ -406,6 +473,7 @@ def test_cheapest_viable_survives_br02_when_the_wallet_baseline_is_already_stron
             num_passengers=1,
         )
     )
+    assert candidates[0].claimed_total_miles == 51_282  # the baseline DCB fails to beat by 5%
     dcb = next((c for c in candidates if c.cards_to_acquire == (_card("hdfc-diners-black"),)), None)
     assert dcb is not None
     assert dcb.claimed_total_miles == 51_282
@@ -417,8 +485,8 @@ def test_cheapest_viable_absent_when_no_single_new_card_alone_clears_the_goal(
 ) -> None:
     """Default fixture (required 90,000): hand-computed in this module's
     docstring-adjacent test comments, no single acquirable card alone clears
-    it without hill-climbing away from itself (only Magnus + idle Infinia
-    balance combined clears it) — cheapest_viable must not fabricate a
+    it (the best solo claims are Infinia's and Diners Club Black Metal's,
+    7 × 7,659 = 53,613 each) — cheapest_viable must not fabricate a
     single-card plan that doesn't actually work, and no OTHER archetype
     should have produced a single-card acquisition either."""
     candidates = _generate(_context(snapshot))

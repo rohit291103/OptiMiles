@@ -247,8 +247,8 @@ def test_probe_rejects_total_and_profile_together(client: TestClient) -> None:
 
 
 def test_education_returns_wallet_reward_story(client: TestClient) -> None:
-    """Atlas + TravelOne → both cards' chains to KrisFlyer with real rates,
-    straight off the snapshot (no pipeline run)."""
+    """Atlas + TravelOne → both cards' chains, with real rates, straight off
+    the snapshot (no pipeline run). They share Accor and KrisFlyer."""
     atlas = str(seed_id("card", "axis-atlas"))
     travelone = str(seed_id("card", "hsbc-travelone"))
     response = client.get("/v1/catalog/education", params={"card_ids": [atlas, travelone]})
@@ -256,7 +256,10 @@ def test_education_returns_wallet_reward_story(client: TestClient) -> None:
     body = response.json()
     assert body["catalog_snapshot_version"]
     assert [c["card_name"] for c in body["cards"]] == ["Atlas", "TravelOne"]
-    assert [p["program_name"] for p in body["shared_partners"]] == ["KrisFlyer"]
+    assert [p["program_name"] for p in body["shared_partners"]] == [
+        "ALL - Accor Live Limitless",
+        "KrisFlyer",
+    ]
 
 
 def test_education_unknown_card_is_404(client: TestClient) -> None:

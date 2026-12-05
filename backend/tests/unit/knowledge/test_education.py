@@ -7,7 +7,8 @@ the wallet. A pure reshape of the catalog snapshot: no pipeline run, no LLM.
 
 Goldens are traced line-for-line to `seeds/catalog/*.yaml` (the canonical
 example from the design doc: Atlas & TravelOne both reach KrisFlyer — Atlas at
-1:2 capped 30k/yr + ₹235 fee, TravelOne at 1:1 uncapped).
+2:1 capped 30k/yr + ₹235 fee, TravelOne at 1:1 uncapped — and, since Axis's
+Travel EDGE T&C was read on 2026-12-04, Accor as well).
 """
 
 from decimal import Decimal
@@ -44,12 +45,16 @@ def test_atlas_and_travelone_reward_story(snapshot: CatalogSnapshot) -> None:
     # Label per Axis T&C: OTAs/travel agents earn only the base rate.
     assert travel_rule.category_label == "Travel EDGE portal, direct airlines and direct hotels"
 
-    # Atlas → KrisFlyer: 1:2, 30k EDGE Miles/yr cap, ₹235 fee (seed row).
-    assert len(atlas.transfer_links) == 1
-    atlas_kf = atlas.transfer_links[0]
-    assert atlas_kf.partner_id == KRISFLYER
-    assert atlas_kf.program_name == "KrisFlyer"
-    assert (atlas_kf.ratio_from, atlas_kf.ratio_to) == (1, 2)
+    # Atlas → three Group A partners (Axis's Travel EDGE T&C), sorted by
+    # program name. KrisFlyer: 2:1 (Group A from 01-01-2027, Axis's Atlas
+    # notice), 30k EDGE Miles/yr cap shared across Group A, ₹235 fee.
+    assert [link.program_name for link in atlas.transfer_links] == [
+        "ALL - Accor Live Limitless",
+        "KrisFlyer",
+        "Maharaja Club",
+    ]
+    atlas_kf = next(link for link in atlas.transfer_links if link.partner_id == KRISFLYER)
+    assert (atlas_kf.ratio_from, atlas_kf.ratio_to) == (2, 1)
     assert atlas_kf.max_transfer_points == 30_000
     assert atlas_kf.transfer_fee_inr == 235
 
@@ -72,12 +77,13 @@ def test_atlas_and_travelone_reward_story(snapshot: CatalogSnapshot) -> None:
     assert t1_kf.max_transfer_points is None
     assert t1_kf.transfer_fee_inr == 0
 
-    # The shared-ecosystem insight: both cards reach KrisFlyer, nothing else.
-    assert len(payload.shared_partners) == 1
-    shared = payload.shared_partners[0]
-    assert shared.partner_id == KRISFLYER
-    assert shared.program_name == "KrisFlyer"
-    assert shared.card_ids == (ATLAS, TRAVELONE)
+    # The shared-ecosystem insight: both cards reach Accor and KrisFlyer;
+    # Air India is Atlas's alone, Bonvoy TravelOne's alone.
+    assert [p.program_name for p in payload.shared_partners] == [
+        "ALL - Accor Live Limitless",
+        "KrisFlyer",
+    ]
+    assert all(p.card_ids == (ATLAS, TRAVELONE) for p in payload.shared_partners)
 
 
 def test_single_card_has_no_shared_partners(snapshot: CatalogSnapshot) -> None:

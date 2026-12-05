@@ -9,7 +9,9 @@ travel throughout unless stated:
   TravelOne travel 4.00 (airline / aggregator MCCs) → 400 RP
 
 Links: HDFC premium → KrisFlyer 1:1, Maharaja 2:1, Bonvoy 2:1, Accor 2:1;
-EDGE Miles → KrisFlyer 1:2; HSBC → KrisFlyer / Bonvoy / Accor 1:1.
+EDGE Miles → KrisFlyer, Maharaja, Accor 2:1 (Group A from 01-01-2027, Axis's
+Atlas notice; partners from Axis's Travel EDGE T&C);
+HSBC → KrisFlyer / Bonvoy / Accor 1:1.
 """
 
 from decimal import Decimal
@@ -57,8 +59,8 @@ def test_a_portal_rate_carries_its_portal_and_the_direct_figure(
     assert (infinia.direct_points_earned, infinia.direct_miles_earned) == (333, 333)
     # Atlas is not portal-gated: its direct figure IS its figure.
     assert atlas.requires_portal is None
-    assert (atlas.direct_points_earned, atlas.direct_miles_earned) == (500, 1_000)
-    assert (atlas.transfer_ratio_from, atlas.transfer_ratio_to) == (1, 2)
+    assert (atlas.direct_points_earned, atlas.direct_miles_earned) == (500, 250)
+    assert (atlas.transfer_ratio_from, atlas.transfer_ratio_to) == (2, 1)
 
 
 def test_a_rate_without_a_portal_needs_no_direct_alternative(
@@ -97,17 +99,17 @@ def test_points_mode_answers_every_reachable_program(snapshot: CatalogSnapshot) 
     ]
 
     kf = _verdict(result, "KrisFlyer")
-    # Infinia 1,665 × 1:1 = 1,665 · Atlas 500 × 1:2 = 1,000 · TravelOne 400
+    # Infinia 1,665 × 1:1 = 1,665 · TravelOne 400 · Atlas 500 × 2:1 = 250
     assert kf.winner is not None and kf.winner.card_name == "Infinia Metal"
     assert kf.winner.partner_units == 1_665
     assert kf.winner.requires_portal == "HDFC SmartBuy"
-    assert kf.runner_up is not None and kf.runner_up.card_name == "Atlas"
-    assert kf.runner_up.partner_units == 1_000
-    assert kf.lead == 665
+    assert kf.runner_up is not None and kf.runner_up.card_name == "TravelOne"
+    assert kf.runner_up.partner_units == 400
+    assert kf.lead == 1_265
     assert kf.tied is False
-    # Booked direct: Infinia 333 · Atlas 1,000 · TravelOne 400 → Atlas
-    assert kf.direct_winner is not None and kf.direct_winner.card_name == "Atlas"
-    assert kf.direct_winner.partner_units == 1_000
+    # Booked direct: Infinia 333 · Atlas 250 · TravelOne 400 → TravelOne
+    assert kf.direct_winner is not None and kf.direct_winner.card_name == "TravelOne"
+    assert kf.direct_winner.partner_units == 400
 
     bonvoy = _verdict(result, "Marriott Bonvoy")
     # Infinia floor(1,665 / 2) = 832 · TravelOne 400 × 1:1 = 400
@@ -121,8 +123,32 @@ def test_points_mode_answers_every_reachable_program(snapshot: CatalogSnapshot) 
     )
 
     maharaja = _verdict(result, "Maharaja Club")
-    # Only Infinia reaches it: floor(1,665 / 2) = 832, no runner-up.
+    # Infinia floor(1,665 / 2) = 832 · Atlas 500 × 2:1 = 250 · TravelOne has
+    # no Air India route. Booked direct: Infinia floor(333 / 2) = 166 ·
+    # Atlas 250 (its travel rate needs no portal) → Atlas.
     assert maharaja.winner is not None and maharaja.winner.partner_units == 832
+    assert maharaja.runner_up is not None
+    assert (maharaja.runner_up.card_name, maharaja.runner_up.partner_units) == ("Atlas", 250)
+    assert maharaja.lead == 582
+    assert maharaja.direct_winner is not None
+    assert (maharaja.direct_winner.card_name, maharaja.direct_winner.partner_units) == (
+        "Atlas",
+        250,
+    )
+
+
+def test_a_program_only_one_card_reaches_has_no_runner_up(snapshot: CatalogSnapshot) -> None:
+    """Of Infinia and TravelOne, only Infinia reaches Air India:
+    floor(1,665 / 2) = 832, with no runner-up and so no lead."""
+    result = rank_cards_for_spend(
+        snapshot,
+        amount_inr=10_000,
+        category=SpendCategory.TRAVEL,
+        card_ids=_ids(snapshot, "Infinia Metal", "TravelOne"),
+    )
+    maharaja = _verdict(result, "Maharaja Club")
+    assert maharaja.winner is not None
+    assert (maharaja.winner.card_name, maharaja.winner.partner_units) == ("Infinia Metal", 832)
     assert maharaja.runner_up is None and maharaja.lead is None
 
 
@@ -140,8 +166,9 @@ def test_the_chosen_program_leads_the_verdicts(snapshot: CatalogSnapshot) -> Non
 
 
 def test_no_direct_winner_when_the_winner_needs_no_portal(snapshot: CatalogSnapshot) -> None:
-    """Default spend: Atlas 2.00 × 1:2 = 4.00 miles/₹100 wins KrisFlyer
-    without any portal, so there is no 'booking direct?' alternative."""
+    """Default spend: Infinia 3.33 × 1:1 = 333 wins KrisFlyer (TravelOne 200,
+    Atlas 200 × 2:1 = 100) on its everyday rate — no portal, so there is no
+    'booking direct?' alternative."""
     result = rank_cards_for_spend(
         snapshot,
         amount_inr=10_000,
@@ -149,8 +176,9 @@ def test_no_direct_winner_when_the_winner_needs_no_portal(snapshot: CatalogSnaps
         card_ids=_ids(snapshot, *WALLET),
     )
     kf = _verdict(result, "KrisFlyer")
-    assert kf.winner is not None and kf.winner.card_name == "Atlas"
-    assert kf.winner.partner_units == 400
+    assert kf.winner is not None and kf.winner.card_name == "Infinia Metal"
+    assert kf.winner.partner_units == 333
+    assert kf.winner.requires_portal is None
     assert kf.direct_winner is None
 
 
@@ -281,12 +309,16 @@ def test_a_direct_tie_is_marked(snapshot: CatalogSnapshot) -> None:
 def test_a_tie_with_a_portal_card_still_gets_a_direct_answer(
     snapshot: CatalogSnapshot,
 ) -> None:
-    """Make Infinia's SmartBuy rate 10.00 so it ties Atlas at 1,000 KrisFlyer
-    miles (1,000 RP × 1:1 vs 500 EDGE × 1:2). Name order puts Atlas first, but
-    a direct alternative is still owed: booked direct Infinia earns only 333."""
+    """Make Atlas's travel rate 33.30 so it ties Infinia's real SmartBuy
+    figure at 1,665 KrisFlyer miles (3,330 EDGE × 2:1 vs 1,665 RP × 1:1).
+    Name order puts Atlas — the card with no portal — first, but a direct
+    alternative is still owed: booked direct Infinia earns only 333.
+    (Until 2026-12-04 the tie was built on Infinia's side, at 1,000, against
+    Atlas's old 1:2. Atlas is the only card that sorts before Infinia, so the
+    tie has to stay with Atlas for the name order to bite.)"""
     rules = tuple(
-        r.model_copy(update={"earn_rate": Decimal("10.00")})
-        if r.id == seed_id("category", "hdfc-infinia:travel")
+        r.model_copy(update={"earn_rate": Decimal("33.30")})
+        if r.id == seed_id("category", "axis-atlas:travel")
         else r
         for r in snapshot.category_rules
     )
@@ -298,8 +330,9 @@ def test_a_tie_with_a_portal_card_still_gets_a_direct_answer(
     )
     kf = _verdict(result, "KrisFlyer")
     assert kf.tied is True
+    assert kf.winner is not None and kf.winner.card_name == "Atlas"
     assert kf.direct_winner is not None
-    assert (kf.direct_winner.card_name, kf.direct_winner.partner_units) == ("Atlas", 1_000)
+    assert (kf.direct_winner.card_name, kf.direct_winner.partner_units) == ("Atlas", 1_665)
     assert kf.direct_tied is False
 
 
@@ -320,8 +353,9 @@ def test_direct_pricing_ignores_the_portal_cap(snapshot: CatalogSnapshot) -> Non
 
 
 def test_axis_travel_edge_is_a_portal_too(snapshot: CatalogSnapshot) -> None:
-    """Magnus for Burgundy ₹10,000 travel: 30.00 via Travel EDGE → 3,000 EDGE
-    RP × 5:4 = 2,400 miles; booked direct 6.00 → 600 → 480."""
+    """Magnus for Burgundy ₹10,000 travel (under the ₹1L monthly cap): 30.00
+    via Travel EDGE → 3,000 EDGE RP × 5:2 = 1,200 miles; booked direct 6.00 →
+    600 → 240."""
     result = rank_cards_for_spend(
         snapshot,
         amount_inr=10_000,
@@ -329,9 +363,9 @@ def test_axis_travel_edge_is_a_portal_too(snapshot: CatalogSnapshot) -> None:
         card_ids=_ids(snapshot, "Magnus for Burgundy"),
     )
     kf = _verdict(result, "KrisFlyer")
-    assert kf.winner is not None and kf.winner.partner_units == 2_400
+    assert kf.winner is not None and kf.winner.partner_units == 1_200
     assert kf.winner.requires_portal == "Axis Travel EDGE"
-    assert kf.direct_winner is not None and kf.direct_winner.partner_units == 480
+    assert kf.direct_winner is not None and kf.direct_winner.partner_units == 240
 
 
 def test_options_and_picks_agree_on_the_target(snapshot: CatalogSnapshot) -> None:

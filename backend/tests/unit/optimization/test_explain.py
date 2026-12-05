@@ -37,6 +37,7 @@ from app.knowledge.seed_catalog import seed_id
 from app.optimization.allocation import Assignment
 from app.optimization.explain import allocation_detail, card_monthly_points
 from app.valuation.opportunities import enumerate_opportunities
+from tests.catalog_variants import atlas_at_one_to_two, burgundy_on_2026_terms
 
 CARD = uuid4()
 CURRENCY = uuid4()
@@ -229,7 +230,17 @@ def test_allocation_detail_runner_up_absent_without_another_card() -> None:
     assert rows[0].runner_up_miles_per_100inr is None
 
 
-# ── Runner-up cause attribution (real seed catalog, counterfactual-verified) ──
+# ── Runner-up cause attribution (seed catalog, counterfactual-verified) ──
+#
+# ATLAS IS PINNED AT 1:2 HERE. Every golden below was hand-checked with
+# Atlas → KrisFlyer at 1:2, the seeded ratio until 2026-12-04. The seed is
+# now 2:1 (Axis's Atlas notice: Group A from 01-01-2027), which makes Atlas
+# rate LOWER than TravelOne in every category, so no attribution would
+# fire, and two tests would pass for reasons their docstrings don't state.
+# What these tests pin is the attribution logic, which needs a higher-rated
+# runner-up, not Atlas's real ratio. `_real_context` therefore prices
+# Atlas at 1:2 (tests/catalog_variants.py). Everything else is the real seed
+# catalog. `test_real_seeds_atlas_needs_no_excuse` covers the real 2:1.
 #
 # When the runner-up rates HIGHER per ₹100 than the chosen card, the row must
 # say WHY the plan still keeps the spend where it is — by actually running the
@@ -247,7 +258,10 @@ def test_allocation_detail_runner_up_absent_without_another_card() -> None:
 #       EDGE→KrisFlyer link hard-caps at 30,000/yr → 60,000 mi. Δ = 24,200,
 #       and the cap is exactly what binds.
 #
-#   milestone — wallet {Atlas, Burgundy}, travel ₹20k + dining ₹30k /mo:
+#   milestone — wallet {Atlas, Burgundy}, travel ₹20k + dining ₹30k /mo.
+#     Burgundy is priced on its 2026 terms too (5:4; burgundy_on_2026_terms):
+#     at Axis's 2027 5:2 its dining is 2.4 mi/₹100, below Atlas, and it would
+#     not be the runner-up at all. On 5:4:
 #     Burgundy dining rates 4.8 mi/₹100 vs Atlas 4.0, but moving dining off
 #     Atlas forfeits the ₹3L-annual Silver bonus (2,500 EDGE = 5,000 mi):
 #     71,000 vs 68,640 → Δ = 2,360; no cap binds (Burgundy cap 2,00,000).
@@ -264,7 +278,10 @@ def _real_context(
     *,
     travel: int,
     dining: int,
+    atlas_one_to_two: bool = True,
 ) -> PlanningContext:
+    if atlas_one_to_two:
+        snapshot = atlas_at_one_to_two(snapshot)
     intent = ParsedGoalIntent(
         origin_city="Hyderabad",
         destination_city="Singapore",
@@ -314,6 +331,26 @@ def _attributed_rows(
     return {row.category_slug: row for row in rows}
 
 
+def test_real_seeds_atlas_needs_no_excuse(snapshot: CatalogSnapshot) -> None:
+    """On the real seeds Atlas is 2:1: travel 5 × 1/2 = 2.50 and dining
+    2 × 1/2 = 1.00 miles/₹100, below TravelOne's 4.00 and 2.00. So with
+    everything on TravelOne, Atlas is still named as the runner-up, but it
+    rates lower, and no category ships a cause or a delta."""
+    context = _real_context(
+        snapshot, (ATLAS, TRAVELONE), travel=150_000, dining=30_000, atlas_one_to_two=False
+    )
+    rows = _attributed_rows(
+        context,
+        {SpendCategory.TRAVEL: TRAVELONE, SpendCategory.DINING: TRAVELONE},
+    )
+    assert rows[SpendCategory.TRAVEL].runner_up_miles_per_100inr == Decimal("2.50")
+    assert rows[SpendCategory.DINING].runner_up_miles_per_100inr == Decimal("1.00")
+    for row in rows.values():
+        assert row.runner_up_card_id == ATLAS
+        assert row.runner_up_reason is None
+        assert row.runner_up_plan_delta_miles is None
+
+
 def test_runner_up_reason_transfer_cap_golden(snapshot: CatalogSnapshot) -> None:
     """The user-reported Atlas confusion: Atlas travel rates 10 mi/₹100 vs
     TravelOne's 4, yet travel routes to TravelOne — because moving it would
@@ -336,10 +373,13 @@ def test_runner_up_reason_transfer_cap_golden(snapshot: CatalogSnapshot) -> None
 
 
 def test_runner_up_reason_milestone_golden(snapshot: CatalogSnapshot) -> None:
-    """Burgundy dining rates 4.8 mi/₹100 vs Atlas's 4.0, but moving dining off
-    Atlas forfeits the ₹3L-annual Silver bonus — milestone-keeping is the
-    verified cause (71,000 − 68,640 = 2,360), not the transfer cap."""
-    context = _real_context(snapshot, (ATLAS, BURGUNDY), travel=20_000, dining=30_000)
+    """Burgundy dining rates 4.8 mi/₹100 vs Atlas's 4.0 (both on their 2026
+    terms, see the block comment above), but moving dining off Atlas forfeits
+    the ₹3L-annual Silver bonus — milestone-keeping is the verified cause
+    (71,000 − 68,640 = 2,360), not the transfer cap."""
+    context = _real_context(
+        burgundy_on_2026_terms(snapshot), (ATLAS, BURGUNDY), travel=20_000, dining=30_000
+    )
     rows = _attributed_rows(
         context,
         {SpendCategory.TRAVEL: BURGUNDY, SpendCategory.DINING: ATLAS},
@@ -405,8 +445,14 @@ def test_runner_up_reason_fewer_total_golden(snapshot: CatalogSnapshot) -> None:
 
 def test_runner_up_reason_equal_total(snapshot: CatalogSnapshot) -> None:
     """₹10/mo dining floors to zero points on both Atlas (chosen, 4.0) and
-    Burgundy (runner-up, 4.8) — the swap changes nothing: 66,000 = 66,000."""
-    context = _real_context(snapshot, (ATLAS, BURGUNDY, TRAVELONE), travel=150_000, dining=10)
+    Burgundy (runner-up, 4.8; both on their 2026 terms so Burgundy out-rates
+    Atlas) — the swap changes nothing: 66,000 = 66,000."""
+    context = _real_context(
+        burgundy_on_2026_terms(snapshot),
+        (ATLAS, BURGUNDY, TRAVELONE),
+        travel=150_000,
+        dining=10,
+    )
     rows = _attributed_rows(
         context,
         {SpendCategory.TRAVEL: TRAVELONE, SpendCategory.DINING: ATLAS},

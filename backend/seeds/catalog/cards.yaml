@@ -37,8 +37,21 @@
   base_earn_rate: "3.33"
   min_income_inr: 4800000
   has_lounge_access: true
-  source: docs/research/singapore_airlines_krisflyer_indian_credit_card_research_v1.md §1 (5 RP per ₹150 ≈ 3.33/₹100); fee per db-schema-v1 example
-  verified_on: 2026-07-04
+  # RE-SOURCED 2026-11-22 to HDFC's own documents (coverage dossier
+  # docs/research/coverage/issuers/hdfc.md). Base rate: MITC p.21 earns per
+  # whole ₹150, and the SmartBuy offer's worked example "Hotel: Rs 50000 →
+  # 14985" = 333 blocks × (10−1) × 5 proves a base of 5 RP per ₹150.
+  # min_income_inr is still from the research doc (informational only).
+  source: >-
+    HDFC Bank MITC for Credit Cards (v4.18, updated 11 Nov 2026) p.2 fee table
+    "Infinia (Metal Edition) ₹ 12,500 ₹10 Lakh / Annum" (column "Joining /
+    Annual membership Fee") and p.21 "For Infinia / Infinia Metal … Reward
+    Points are earned on transactions amounts in multiple of ₹150"
+    https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+    ; HDFC SmartBuy offer 15282 p.5 worked example (base 5 RP per ₹150)
+    https://offers.smartbuy.hdfc.bank.in/offer_details/smartbuy/15282
+    ; min income: docs/research/singapore_airlines_krisflyer_indian_credit_card_research_v1.md §1
+  verified_on: 2026-11-22
   needs_verification: false
   # ANNUAL-FEE WAIVER (decision log 2026-11-02-fee-waiver-progress). Its own
   # provenance: reviewed separately from the card's fee and earn rate.
@@ -70,11 +83,15 @@
       Call, Balance Transfer, Cash Withdrawal" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
       ; Regalia Gold fees page "Retail spends of ₹4 lakh within 12 billing
       cycles of your anniversary year".
-    # REVIEWER NOTE: flagged because the billing-cycle wording leaves the
-    # window's alignment to the renewal unstated — the month-only subset
-    # proof (periods.renewal_window) is not established for HDFC.
-    verified_on: 2026-11-02
-    needs_verification: true
+    # VERIFIED 2026-11-22 (user decision D1, coverage dossier hdfc.md §5).
+    # Threshold, exclusions and "preceding 12 months" are HDFC's own words
+    # (fee-waiver page + MITC v4.18 p.2). HDFC never defines how those 12
+    # months line up with the renewal ("12 billing cycles of your anniversary
+    # year"): the issuer is silent, not unknown, and `conditions` already
+    # tells the user that counts near the window's start may differ by a few
+    # days.
+    verified_on: 2026-11-22
+    needs_verification: false
   categories:
     - category_slug: default
       category_label: All other spend
@@ -156,6 +173,51 @@
         docs/TnC-docs/HDFC/rewards-points-program-terms-and-conditions.pdf
       verified_on: 2026-11-16
       needs_verification: false
+    # CAPPED ROWS (2026-11-22, coverage dossier hdfc.md seed batch 1). HDFC
+    # caps the POINTS earned on groceries, and separately on utilities, at
+    # 2,000 RP per calendar month (telecom has its own separate 2,000). Seeded as the spend that earns
+    # 400 whole ₹150 blocks: 2,000 ÷ 5 = 400 × ₹150 = ₹60,000. At the
+    # cap the smooth 3.33 rate gives 1,998 RP, never more than HDFC's
+    # 2,000. Past the cap the category earns nothing more.
+    - category_slug: groceries
+      category_label: Groceries
+      earn_rate: "3.33"
+      monthly_cap_inr: 60000
+      over_cap_earn: nothing
+      over_cap_earn_source: https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      notes: >-
+        Groceries earn the base rate, but HDFC caps them at 2,000 points per
+        calendar month (about ₹60,000 of spend). Beyond that they earn nothing.
+      source: >-
+        HDFC Bank MITC for Credit Cards (v4.18, updated 11 Nov 2026) p.24 (m)
+        "Reward Points earned on Grocery transactions will be capped per month
+        to: 2000 Reward Points for Infinia, Diners Black Metal Edition, Diners
+        Black, Regalia, Regalia Gold, …" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+        ; Infinia Reward Points T&C cl.12b "Reward points earned on grocery
+        transaction will be capped at 2000 RP per calendar month"
+        (docs/TnC-docs/HDFC/rewards-points-program-terms-and-conditions.pdf)
+      verified_on: 2026-11-22
+      needs_verification: false
+    - category_slug: utilities
+      category_label: Utilities
+      earn_rate: "3.33"
+      monthly_cap_inr: 60000
+      over_cap_earn: nothing
+      over_cap_earn_source: https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      notes: >-
+        Utility bills earn the base rate, but HDFC caps them at 2,000 points per
+        calendar month (about ₹60,000 of spend). Beyond that they earn nothing.
+        HDFC caps telecom separately at another 2,000 points; telecom logged
+        here shares this one cap, which can only under-count.
+      source: >-
+        HDFC Bank MITC for Credit Cards (v4.18, updated 11 Nov 2026) p.24 (n)
+        "Reward Points earned on Utility transactions will be capped at 2000
+        Reward Points per calendar month" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+        ; Infinia Reward Points T&C cl.15a "Reward points on utility
+        transactions will be capped at 2000 RPs per month"
+        (docs/TnC-docs/HDFC/rewards-points-program-terms-and-conditions.pdf)
+      verified_on: 2026-11-22
+      needs_verification: false
   milestones: []
   lounge_access:
     - program: issuer-direct
@@ -197,8 +259,23 @@
   base_earn_rate: "3.33"
   min_income_inr: 2100000
   has_lounge_access: true
-  source: docs/research/...krisflyer...research_v1.md §1 (rate + ₹10,000 fee)
-  verified_on: 2026-07-04
+  # RE-SOURCED 2026-11-22 to HDFC's own documents (coverage dossier
+  # hdfc.md). Fee: HDFC's fee-waiver page row. Base rate: MITC p.21 earns per
+  # whole ₹150 for Diners Black Metal; SmartBuy's multiplier table puts it in
+  # the same 5X/10X column as Infinia, and the offer's worked example
+  # (333 blocks × (10−1) × 5) fixes that base at 5 RP per ₹150.
+  # min_income_inr is still from the research doc (informational only).
+  source: >-
+    HDFC Bank credit card fee-waiver page row "Diners Club Black Metal Card
+    Rs. 10,000 … Spend Rs. 8,00,000"
+    https://www.hdfcbank.com/personal/pay/cards/credit-cards/credit-card-fee-waiver-condition
+    ; HDFC Bank MITC for Credit Cards (v4.18) p.21 "For Infinia / Infinia
+    Metal, Diners Black / Diners Black Metal … Reward Points are earned on
+    transactions amounts in multiple of ₹150" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+    ; HDFC SmartBuy offer 15282 p.2 + p.5
+    https://offers.smartbuy.hdfc.bank.in/offer_details/smartbuy/15282
+    ; min income: docs/research/singapore_airlines_krisflyer_indian_credit_card_research_v1.md §1
+  verified_on: 2026-11-22
   needs_verification: false
   # ANNUAL-FEE WAIVER (decision log 2026-11-02-fee-waiver-progress). Its own
   # provenance: reviewed separately from the card's fee and earn rate.
@@ -230,11 +307,15 @@
       Call, Balance Transfer, Cash Withdrawal" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
       ; Regalia Gold fees page "Retail spends of ₹4 lakh within 12 billing
       cycles of your anniversary year".
-    # REVIEWER NOTE: flagged because the billing-cycle wording leaves the
-    # window's alignment to the renewal unstated — the month-only subset
-    # proof (periods.renewal_window) is not established for HDFC.
-    verified_on: 2026-11-02
-    needs_verification: true
+    # VERIFIED 2026-11-22 (user decision D1, coverage dossier hdfc.md §5).
+    # Threshold, exclusions and "preceding 12 months" are HDFC's own words
+    # (fee-waiver page + MITC v4.18 p.2). HDFC never defines how those 12
+    # months line up with the renewal ("12 billing cycles of your anniversary
+    # year"): the issuer is silent, not unknown, and `conditions` already
+    # tells the user that counts near the window's start may differ by a few
+    # days.
+    verified_on: 2026-11-22
+    needs_verification: false
   categories:
     - category_slug: default
       category_label: All other spend
@@ -298,6 +379,45 @@
         https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
       verified_on: 2026-11-16
       needs_verification: false
+    # CAPPED ROWS (2026-11-22, coverage dossier hdfc.md seed batch 1). HDFC
+    # caps the POINTS earned on groceries, and separately on utilities, at
+    # 2,000 RP per calendar month (telecom has its own separate 2,000). Seeded as the spend that earns
+    # 400 whole ₹150 blocks: 2,000 ÷ 5 = 400 × ₹150 = ₹60,000. At the
+    # cap the smooth 3.33 rate gives 1,998 RP, never more than HDFC's
+    # 2,000. Past the cap the category earns nothing more.
+    - category_slug: groceries
+      category_label: Groceries
+      earn_rate: "3.33"
+      monthly_cap_inr: 60000
+      over_cap_earn: nothing
+      over_cap_earn_source: https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      notes: >-
+        Groceries earn the base rate, but HDFC caps them at 2,000 points per
+        calendar month (about ₹60,000 of spend). Beyond that they earn nothing.
+      source: >-
+        HDFC Bank MITC for Credit Cards (v4.18, updated 11 Nov 2026) p.24 (m)
+        "Reward Points earned on Grocery transactions will be capped per month
+        to: 2000 Reward Points for Infinia, Diners Black Metal Edition, Diners
+        Black, Regalia, Regalia Gold, …" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      verified_on: 2026-11-22
+      needs_verification: false
+    - category_slug: utilities
+      category_label: Utilities
+      earn_rate: "3.33"
+      monthly_cap_inr: 60000
+      over_cap_earn: nothing
+      over_cap_earn_source: https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      notes: >-
+        Utility bills earn the base rate, but HDFC caps them at 2,000 points per
+        calendar month (about ₹60,000 of spend). Beyond that they earn nothing.
+        HDFC caps telecom separately at another 2,000 points; telecom logged
+        here shares this one cap, which can only under-count.
+      source: >-
+        HDFC Bank MITC for Credit Cards (v4.18, updated 11 Nov 2026) p.24 (n)
+        "Reward Points earned on Utility transactions will be capped at 2000
+        Reward Points per calendar month" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      verified_on: 2026-11-22
+      needs_verification: false
   milestones:
     - milestone_type: spend_bonus
       spend_threshold_inr: 400000
@@ -347,18 +467,22 @@
       conditions: >-
         Unlimited worldwide access at 1,300+ participating lounges on the
         Diners Club network, for primary and add-on members.
-      # KEPT FLAGGED (reviewer, 2026-11-06): the issuer sentence confirms
-      # unlimited access abroad for primary + add-on members, but the
-      # attribution to the Diners Club International programme is inferred
-      # from the page pointing to the Diners Travel Tool app, not stated.
+      # VERIFIED 2026-11-22: the missing piece was the programme. MITC v4.18
+      # p.27 (K) "Airport Lounge Access outside India: … Diners Club Credit
+      # Cardholders can use their credit card to avail lounge access outside
+      # India" names it. The same page says Diners "card validation charges
+      # for the lounge will be levied and not reversed" (stated for visits
+      # beyond a complimentary limit; this card has none, so not surfaced).
       source: >-
         hdfc.bank.in Diners Club Black Metal Edition product page ("Unlimited
         lounge access to 1,300+ lounges in India and abroad for primary and
         add-on card members"; international list via the Diners Travel Tool
         app) https://www.hdfc.bank.in/credit-cards/diners-club-black-metal-edition-credit-card
-        (2026-11-06)
-      verified_on: 2026-11-06
-      needs_verification: true
+        (2026-11-06) ; HDFC Bank MITC for Credit Cards (v4.18) p.27 (K)
+        "Diners Club Credit Cardholders can use their credit card to avail
+        lounge access outside India" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      verified_on: 2026-11-22
+      needs_verification: false
 
 - slug: hdfc-regalia-gold
   bank: HDFC
@@ -410,11 +534,15 @@
       Call, Balance Transfer, Cash Withdrawal" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
       ; Regalia Gold fees page "Retail spends of ₹4 lakh within 12 billing
       cycles of your anniversary year".
-    # REVIEWER NOTE: flagged because the billing-cycle wording leaves the
-    # window's alignment to the renewal unstated — the month-only subset
-    # proof (periods.renewal_window) is not established for HDFC.
-    verified_on: 2026-11-02
-    needs_verification: true
+    # VERIFIED 2026-11-22 (user decision D1, coverage dossier hdfc.md §5).
+    # Threshold, exclusions and "preceding 12 months" are HDFC's own words
+    # (fee-waiver page + MITC v4.18 p.2). HDFC never defines how those 12
+    # months line up with the renewal ("12 billing cycles of your anniversary
+    # year"): the issuer is silent, not unknown, and `conditions` already
+    # tells the user that counts near the window's start may differ by a few
+    # days.
+    verified_on: 2026-11-22
+    needs_verification: false
   categories:
     - category_slug: default
       category_label: All other retail spend
@@ -425,6 +553,45 @@
         modelled.
       source: https://www.hdfcbank.com/personal/pay/cards/credit-cards/regalia-gold-credit-card
       verified_on: 2026-11-02
+      needs_verification: false
+    # CAPPED ROWS (2026-11-22, coverage dossier hdfc.md seed batch 1). HDFC
+    # caps the POINTS earned on groceries, and separately on utilities, at
+    # 2,000 RP per calendar month (telecom has its own separate 2,000). Seeded as the spend that earns
+    # 400 whole ₹200 blocks: 2,000 ÷ 5 = 400 × ₹200 = ₹80,000. At the
+    # cap the smooth 2.50 rate gives 2,000 RP, never more than HDFC's
+    # 2,000. Past the cap the category earns nothing more.
+    - category_slug: groceries
+      category_label: Groceries
+      earn_rate: "2.50"
+      monthly_cap_inr: 80000
+      over_cap_earn: nothing
+      over_cap_earn_source: https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      notes: >-
+        Groceries earn the base rate, but HDFC caps them at 2,000 points per
+        calendar month (about ₹80,000 of spend). Beyond that they earn nothing.
+      source: >-
+        HDFC Bank MITC for Credit Cards (v4.18, updated 11 Nov 2026) p.24 (m)
+        "Reward Points earned on Grocery transactions will be capped per month
+        to: 2000 Reward Points for Infinia, Diners Black Metal Edition, Diners
+        Black, Regalia, Regalia Gold, …" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      verified_on: 2026-11-22
+      needs_verification: false
+    - category_slug: utilities
+      category_label: Utilities
+      earn_rate: "2.50"
+      monthly_cap_inr: 80000
+      over_cap_earn: nothing
+      over_cap_earn_source: https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      notes: >-
+        Utility bills earn the base rate, but HDFC caps them at 2,000 points per
+        calendar month (about ₹80,000 of spend). Beyond that they earn nothing.
+        HDFC caps telecom separately at another 2,000 points; telecom logged
+        here shares this one cap, which can only under-count.
+      source: >-
+        HDFC Bank MITC for Credit Cards (v4.18, updated 11 Nov 2026) p.24 (n)
+        "Reward Points earned on Utility transactions will be capped at 2000
+        Reward Points per calendar month" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      verified_on: 2026-11-22
       needs_verification: false
   # Milestones are VOUCHERS, not points ("Rs. 5,000 worth flight vouchers on
   # spends of Rs. 5 lakh and Rs. 7.5 lakh"; "Rs 1500 worth Myntra/Nykaa
@@ -440,7 +607,7 @@
       visits_per_period: 3
       period: quarterly
       reset_anchor: calendar_quarter
-      guest_visits_per_period: 0
+      guest_visits_per_period: null    # not stated by HDFC (was 0, from cardexpert.in)
       spend_gate_inr: 60000
       spend_gate_period: quarterly     # measured in the PRECEDING quarter
       enrollment_required: false
@@ -448,17 +615,21 @@
         Introduced in a mid-2026 revision that replaced a flat annual
         allowance — if you have held this card a while, the terms you
         remember are no longer the terms you have.
-      # REVIEWER NOTE: visits, quarter, ₹60,000 gate and "preceding calendar
-      # quarter" confirmed on the issuer page 2026-11-02 ("3 Lounge visits
-      # within India per calendar quarter on spends of ₹60,000 or more in the
-      # preceding calendar quarter"). Guest rule NOT on the page and the HDFC
-      # lounge T&C PDF did not download — hence still needs_verification.
+      # VERIFIED 2026-11-22. Visits, quarter, ₹60,000 gate and "preceding
+      # calendar quarter" are on the issuer page ("3 Lounge visits within
+      # India per calendar quarter on spends of ₹60,000 or more in the
+      # preceding calendar quarter"); MITC v4.18 p.27 (K) confirms the swipe
+      # and the quarterly spend gate. No HDFC document states a domestic guest
+      # rule, so the guest field is null ("not stated") and the UI says
+      # nothing, instead of the secondary-sourced 0 it carried before.
       source: >-
         hdfcbank.com Regalia Gold product page
         https://www.hdfcbank.com/personal/pay/cards/credit-cards/regalia-gold-credit-card
-        (guest rule: cardexpert.in secondary, unverified)
-      verified_on: 2026-11-02
-      needs_verification: true
+        ; HDFC Bank MITC for Credit Cards (v4.18) p.27 (K) "Regalia Gold / Biz
+        Power Credit Card customers can avail lounge access by swiping their
+        credit cards on meeting quarterly spends criteria" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      verified_on: 2026-11-22
+      needs_verification: false
     - program: priority-pass
       scope: international
       visits_per_period: 6
@@ -468,16 +639,27 @@
       enrollment_required: true
       conditions: >-
         6 international visits a year via Priority Pass, with no spend
-        condition — unchanged by the 2026 domestic revision.
-      # REVIEWER NOTE: "6 Complimentary Lounge Access per calendar year outside
-      # India using Priority Pass" confirmed on the issuer page 2026-11-02;
-      # guest charge not stated there — hence still needs_verification.
+        condition — unchanged by the 2026 domestic revision. Ask for the
+        Priority Pass card through phone banking once you have made 4
+        transactions. Guests, and any Priority Pass visit inside India, are
+        charged USD 27 + taxes each — in India, swipe the card instead.
+      # VERIFIED 2026-11-22. Visits: issuer page ("6 Complimentary Lounge
+      # Access per calendar year outside India using Priority Pass"). Guest
+      # charge and the in-India charge: MITC v4.18 p.9 (m). Enrollment: MITC
+      # p.27 (K).
       source: >-
         hdfcbank.com Regalia Gold product page
         https://www.hdfcbank.com/personal/pay/cards/credit-cards/regalia-gold-credit-card
-        (guest rule: cardexpert.in secondary, unverified)
-      verified_on: 2026-11-02
-      needs_verification: true
+        ; HDFC Bank MITC for Credit Cards (v4.18) p.9 (m) "Priority Pass Lounge
+        Charges: (For … Regalia Gold …): All lounge visits within India using
+        Priority Pass will be charged at $27 … All guest/s (person
+        accompanying the priority pass holder) will be charged at $27 … +
+        Taxes per person per visit" and p.27 (K) "Complimentary Priority Pass
+        membership … is offered if customer requests for the same via phone
+        banking. Minimum 4 transactions to be completed on the card to apply
+        for Priority Pass" https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf
+      verified_on: 2026-11-22
+      needs_verification: false
 
 - slug: hsbc-travelone
   bank: HSBC
@@ -659,9 +841,27 @@
   notes: >-
     DISCONTINUED for new applicants as of 2026 (existing holders keep all
     benefits) — acquirable: false keeps Stage 7's one-new-card archetype
-    from ever recommending acquisition.
-  source: paisabazaar.com/axis-bank/atlas-credit-card + cardinsider.com Atlas review (2026); fee also research doc §1
-  verified_on: 2026-07-04
+    from ever recommending acquisition. The annual fee rises to ₹10,000 for
+    renewals on or after 1 July 2027 (Axis's Atlas notice).
+  # FEES RE-SOURCED 2026-12-04 to Axis (coverage dossier axis.md, S1): the
+  # MITC fee table and Axis's Atlas notice both give ₹5,000.
+  # REVIEWER NOTE — KNOWN DATED CHANGE: the same notice raises the annual fee
+  # to ₹10,000 + taxes for renewal dates on or after 2027-07-01 ("If your
+  # annual fee renewal date falls before 1st July 2027 … INR 5,000 … on or
+  # after 1st July 2027 … INR 10,000"). The schema has no effective-from
+  # field, so it is NOT applied (the Amex lounge-gate precedent). Change
+  # annual_fee_inr to 10000 on 2027-07-01. joining_fee_inr is moot: Atlas
+  # takes no new applicants.
+  # min_income_inr is still paisabazaar's (informational only).
+  source: >-
+    fees: Axis Bank MITC fee table "AXIS BANK ATLAS Credit Card 5,000 5,000
+    Nil" https://www.axis.bank.in/docs/default-source/magnus-card/mitc-credit-cards.pdf
+    ; Axis Bank "Important updates to your ATLAS Credit Card" (renewal before
+    1 Jul 2027 "INR 5,000 plus applicable taxes"; on or after "INR 10,000")
+    (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-axis-atlas-credit-card.pdf)
+    ; min income: paisabazaar.com/axis-bank/atlas-credit-card + cardinsider.com
+    Atlas review (2026)
+  verified_on: 2026-12-04
   needs_verification: false
   # ANNUAL-FEE WAIVER: a sourced NO, not a gap. Axis's own schedule prints "-"
   # in the "Annual Fee Waiver" row for Atlas (Magnus/Select/Reserve show
@@ -770,9 +970,29 @@
     Replaces standard Magnus in this catalog (user scope decision
     2026-07-04). Eligibility is relationship-based (₹30L NRV with Axis
     Burgundy), not income-based — min_income left null. Welcome benefit is a
-    ₹5,000 Yatra voucher (not points), so no welcome milestone row.
-  source: cardexpert.in/axis-magnus-burgundy-credit-card-review (2025-01-18) — fee, rates, eligibility
-  verified_on: 2026-07-04
+    ₹5,000 Yatra voucher (not points), so no welcome milestone row. From 1 Jul
+    2027 the annual fee is ₹40,000, waived only at a ₹75L relationship value.
+  # RE-SOURCED 2026-12-04 (coverage dossier axis.md, S4). Fees: Axis MITC
+  # (W2). Base rate: Axis's Burgundy notice (S4), "12 EDGE REWARD Points per
+  # INR 200". STILL FLAGGED for eligibility, which this row also carries: a
+  # Burgundy relationship (₹30L NRV; cardexpert only) that the catalog does
+  # not model. Clearing it would let goal plans propose acquiring a card most
+  # users cannot get, so it waits on a decision (axis.md A4).
+  #
+  # REVIEWER NOTE — KNOWN DATED CHANGES (S4), not applied (no effective-from
+  # field):
+  #   2027-04-01  points stop pooling with other Axis cards' points. No
+  #               change here: no other card in this catalog earns them.
+  #   2027-07-01  change annual_fee_inr to 40000, and replace the spend-based
+  #               fee_waiver below. From then Axis waives the fee only at a
+  #               Total Relationship Value of ₹75L for 9 of the 12 preceding
+  #               months; the schema has no relationship-based waiver, so
+  #               remove the spend waiver and state the rule in notes.
+  source: >-
+    fees: Axis MITC for credit cards (see fee_waiver) ; base rate: Axis
+    "Important updates to your MAGNUS for BURGUNDY Credit Card" (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-magnus-burgundy-credit-card.pdf)
+    ; eligibility: cardexpert.in/axis-magnus-burgundy-credit-card-review (2025-01-18)
+  verified_on: 2026-12-04
   needs_verification: true
   # ANNUAL-FEE WAIVER (decision log 2026-11-02-fee-waiver-progress). Axis
   # excludes rent, wallet, utilities, government, EMI, cash, insurance, gold
@@ -797,10 +1017,12 @@
       - insurance
       - gold
       - reversals, fees and charges
+    # ENDS 2027-07-01 (S4): see the reviewer note on the card row.
     conditions: >-
       Only eligible spend counts: rent, wallet loads, utilities, government
       payments, EMI conversions, cash withdrawals, insurance, gold and fuel do
-      not. Applies only while you keep the Burgundy relationship.
+      not. Applies only while you keep the Burgundy relationship. From 1 Jul
+      2027 Axis replaces this with a ₹75L relationship-value test.
     source: >-
       Axis Bank MITC fee table: "MAGNUS FOR BURGUNDY Credit Card# 30,000#
       30,000# (Waived on eligible spends* of INR 30,00,000 in preceding card
@@ -813,16 +1035,22 @@
     needs_verification: false
   categories:
     - category_slug: default
-      category_label: All spend (tiered 35/₹200 above ₹1.5L/month not modeled)
+      category_label: All spend (extra points above ₹1.5L/month not modeled)
       earn_rate: "6.00"
+      # VERIFIED 2026-12-04 from S4 (effective 01-01-2027): "12 EDGE REWARD
+      # Points per INR 200" up to ₹1.5L a month, and again once the
+      # accelerated cap is used up.
       notes: >-
-        12 EDGE RP per ₹200 = 6/₹100. Burgundy earns MORE (35/₹200) on spend
-        beyond ₹1.5L/month — the schema models accelerated-up-to-cap, not
-        accelerated-above-threshold, so the flat base rate is seeded and the
-        tier upside is deliberately left on the table (under-promise).
-      source: cardexpert.in Magnus Burgundy review — VERIFY current earn table
-      verified_on: 2026-07-04
-      needs_verification: true
+        12 EDGE Reward Points per ₹200 = 6/₹100. From 1 Jan 2027, spend above
+        ₹1.5L in a calendar month earns 24 per ₹200, up to 40,000 points a
+        month (35 per ₹200 until then, blog-sourced). The schema models
+        accelerated-up-to-a-cap, not accelerated-above-a-threshold, so only
+        the base is seeded: the extra is deliberately left out (under-promise).
+      source: >-
+        Axis "Important updates to your MAGNUS for BURGUNDY Credit Card",
+        effective 01-01-2027 (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-magnus-burgundy-credit-card.pdf)
+      verified_on: 2026-12-04
+      needs_verification: false
     - category_slug: travel
       category_label: Travel EDGE portal (5X)
       # PORTAL-GATED (2026-11-07): Axis's accelerated-35 T&C grants "5X EDGE
@@ -831,26 +1059,29 @@
       # earns its travel rate on direct airline/hotel bookings: not gated.)
       requires_portal: Axis Travel EDGE
       earn_rate: "30.00"
-      monthly_cap_inr: 200000
-      # over_cap_earn NOT issuer-sourced (2026-11-02): the Magnus for Burgundy
-      # T&C PDF on axis.bank.in could not be text-extracted. Axis's
-      # accelerated-35 T&C says Travel EDGE 5X "will be calculated on Base EDGE
-      # Reward points", i.e. 5X is a multiple OF base, so base keeps accruing
-      # past the bonus cap. Seeded base_rate on that reading; row stays
-      # needs_verification: true.
+      # VERIFIED 2026-12-04 from S4 (effective 01-01-2027): "You will continue
+      # to earn 5X EDGE REWARD Points (60 points per INR 200 spent) on Travel
+      # EDGE bookings of up to INR 1 Lakhs cumulatively in a calendar month.
+      # Thereafter, you will earn 12 EDGE REWARD Points per INR 200 spent."
+      # CAP HALVED from ₹2L (cardexpert) to S4's ₹1L, seeded now for the
+      # transfer rows' reason (axis.md A1): nearly every month of a plan made
+      # today falls in 2027. Over the cap: base, now issuer-stated.
+      monthly_cap_inr: 100000
       over_cap_earn: base_rate
       over_cap_earn_source: >-
-        secondary: inference from Axis "terms-and-conditions-for-accelerated-35-edge-reward-points"
-        ("5X EDGE Rewards on Travel EDGE ... calculated on Base EDGE Reward points");
-        Burgundy T&C itself not read (2026-11-02)
+        https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-magnus-burgundy-credit-card.pdf
+        (Axis "Important updates to your MAGNUS for BURGUNDY Credit Card",
+        effective 01-01-2027): "Thereafter, you will earn 12 EDGE REWARD
+        Points per INR 200 spent."
       notes: >-
-        60 RP/₹200 = 30/₹100 via Travel EDGE, capped at ₹2L/month spend
-        (cardexpert "24% value-back up to ₹2L/month" at the 5:4 ratio).
-        VERIFY the cap unit and whether direct airline spend qualifies.
-        Above the cap spend is assumed to earn the 6.00 base rate — VERIFY.
-      source: cardexpert.in Magnus Burgundy review (2025-01-18) — VERIFY post-Apr-2026
-      verified_on: 2026-07-04
-      needs_verification: true
+        60 EDGE Reward Points per ₹200 = 30/₹100 on Travel EDGE bookings, on
+        up to ₹1L of spend a calendar month (from 1 Jan 2027; ₹2L until then,
+        blog-sourced), then 6/₹100. Booked direct, travel earns 6/₹100.
+      source: >-
+        Axis "Important updates to your MAGNUS for BURGUNDY Credit Card",
+        effective 01-01-2027 (https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-revision-of-magnus-burgundy-credit-card.pdf)
+      verified_on: 2026-12-04
+      needs_verification: false
     # ZERO-EARN ROW (2026-11-06). Issuer text, "Revision of Axis Bank MAGNUS
     # for Burgundy Credit Card Terms & Conditions" (w.e.f. 20 Apr 2024):
     # "spends done on Insurance, Gold & Fuel MCC will not be eligible for base

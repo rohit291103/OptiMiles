@@ -7,16 +7,17 @@ config (config/ranking-weights-v1.yaml: 35/20/15/10/10/10, near-tie 2.0).
 Reference hand computation (test_golden_score_breakdown): single achieving
 candidate, horizon 8, months_to_goal 7, buffer achieved, fees 30,235,
 2 cards / 1 acquisition / 2 transfers, all spend on the acquired card,
-one transfer through the 10-day HDFC link:
+both transfers through slow links (HDFC → KrisFlyer, 10 days; Axis →
+KrisFlyer, "Upto 10 working days" = 14 calendar days):
 
   goal_achievement    (8−7)/8 × 90 + 10        = 21.25
   efficiency          only candidate           = 100
   cost                only candidate           = 100
   simplicity          100 − 15×1 − 25×1 − 5×1  = 55
   portfolio_util      0 / 70,000 wallet spend  = 0
-  risk                100 − 10 (slow transfer) = 90
-  composite (35×21.25 + 20×100 + 15×100 + 10×55 + 10×0 + 10×90)/100
-            = 5,693.75/100 = 56.9375 → 56.94 (ROUND_HALF_UP, 2dp)
+  risk                100 − 10 − 10 (two slow transfers) = 80
+  composite (35×21.25 + 20×100 + 15×100 + 10×55 + 10×0 + 10×80)/100
+            = 5,593.75/100 = 55.9375 → 55.94 (ROUND_HALF_UP, 2dp)
 """
 
 import logging
@@ -59,6 +60,7 @@ WEIGHTS_PATH = Path("config/ranking-weights-v1.yaml")
 
 INFINIA = seed_id("card", "hdfc-infinia")
 BURGUNDY = seed_id("card", "axis-magnus-burgundy")
+TRAVELONE = seed_id("card", "hsbc-travelone")
 KRISFLYER = seed_id("partner", "krisflyer")
 
 
@@ -141,19 +143,22 @@ def _outcome(
 
 
 # The near-tie pair (module docstring math, plus):
-#   X: months 5, miles 100,000, fees 30,235; travel→Burgundy dining→Infinia,
-#      acquires Burgundy, 2 transfers → 43.75/100/0/55/42.85/90 → 54.10
+#   X: months 5, miles 100,000, fees 4,999; travel→TravelOne dining→Infinia,
+#      acquires TravelOne, 2 transfers, one slow (TravelOne 0–1 days at 1:1,
+#      73,007 + Infinia's 26,993 = 100,000) → 43.75/100/0/55/42.85/90 → 54.10
+#      (X used Burgundy until 2026-12-04, when Axis's T&C made its KrisFlyer
+#      link slow too: X would score 53.10, no longer a near tie.)
 #   Y: months 6, miles 95,000, fees 0; all on Infinia, 1 transfer
 #      → 32.5/0/100/100/100/90 → 55.38.  Δ = 1.28 < 2.0 → co-recommended.
 def _pair_x() -> tuple[CandidateStrategy, SimulationOutcome]:
     strategy = _strategy(
         "x",
-        allocation={SpendCategory.TRAVEL: BURGUNDY, SpendCategory.DINING: INFINIA},
-        acquire=(BURGUNDY,),
-        transfers=((BURGUNDY, 96_600), (INFINIA, 26_993)),
+        allocation={SpendCategory.TRAVEL: TRAVELONE, SpendCategory.DINING: INFINIA},
+        acquire=(TRAVELONE,),
+        transfers=((TRAVELONE, 73_007), (INFINIA, 26_993)),
         claimed=100_000,
     )
-    return strategy, _outcome("x", months=5, miles=100_000, fees=30_235)
+    return strategy, _outcome("x", months=5, miles=100_000, fees=4_999)
 
 
 def _pair_y() -> tuple[CandidateStrategy, SimulationOutcome]:
@@ -203,8 +208,8 @@ def test_golden_score_breakdown(snapshot: CatalogSnapshot, weights) -> None:  # 
     assert breakdown.cost == Decimal("100")
     assert breakdown.simplicity == Decimal("55")
     assert breakdown.portfolio_utilization == Decimal("0")
-    assert breakdown.risk == Decimal("90")
-    assert ranked.score == Decimal("56.94")
+    assert breakdown.risk == Decimal("80")
+    assert ranked.score == Decimal("55.94")
     assert ranked.rank == 1
     assert ranked.co_recommended is False
 
@@ -281,7 +286,7 @@ def test_allocation_details_attached_from_opportunities(snapshot: CatalogSnapsho
 def test_allocation_details_enriched_with_story_fields(snapshot: CatalogSnapshot, weights) -> None:  # type: ignore[no-untyped-def]
     """rank() threads the story enrichment: currency names from the snapshot,
     transfer ratios from the priced path, and the runner-up comparison scoped
-    to the plan's own cards (wallet Infinia + acquired Burgundy)."""
+    to the plan's own cards (wallet Infinia + acquired TravelOne)."""
     from app.valuation.opportunities import enumerate_opportunities
 
     context = _context(snapshot)
@@ -290,14 +295,14 @@ def test_allocation_details_enriched_with_story_fields(snapshot: CatalogSnapshot
 
     details = {d.category_slug: d for d in ranked.allocation_details}
     travel, dining = details[SpendCategory.TRAVEL], details[SpendCategory.DINING]
-    # Travel routes to Burgundy; the only other card in this plan is Infinia.
-    assert travel.card_id == BURGUNDY
+    # Travel routes to TravelOne; the only other card in this plan is Infinia.
+    assert travel.card_id == TRAVELONE
     assert travel.runner_up_card_id == INFINIA
     assert travel.runner_up_miles_per_100inr is not None
     assert travel.currency_name is not None
     assert travel.transfer_ratio_from is not None
-    # Dining routes to Infinia; its runner-up is the acquired Burgundy.
-    assert dining.runner_up_card_id == BURGUNDY
+    # Dining routes to Infinia; its runner-up is the acquired TravelOne.
+    assert dining.runner_up_card_id == TRAVELONE
 
 
 # ── Pruning ───────────────────────────────────────────────────────────────
@@ -310,12 +315,12 @@ def test_dominated_strategy_is_pruned(snapshot: CatalogSnapshot, weights) -> Non
     x_strategy, x_outcome = _pair_x()
     z_strategy = _strategy(
         "z",
-        allocation={SpendCategory.TRAVEL: BURGUNDY, SpendCategory.DINING: INFINIA},
-        acquire=(BURGUNDY,),
-        transfers=((BURGUNDY, 96_000), (INFINIA, 26_993)),
+        allocation={SpendCategory.TRAVEL: TRAVELONE, SpendCategory.DINING: INFINIA},
+        acquire=(TRAVELONE,),
+        transfers=((TRAVELONE, 63_007), (INFINIA, 26_993)),
         claimed=90_000,
     )
-    z_outcome = _outcome("z", months=7, miles=90_000, fees=30_235)
+    z_outcome = _outcome("z", months=7, miles=90_000, fees=4_999)
     ranked = rank(((z_strategy, z_outcome), (x_strategy, x_outcome)), _context(snapshot), weights)
     assert [r.strategy.strategy_id for r in ranked] == ["x"]
 
@@ -379,15 +384,15 @@ def test_acquiring_candidate_still_dominated_by_a_better_acquiring_candidate(
     acquiring candidates still prune normally (this is the pre-existing
     test_dominated_strategy_is_pruned fixture, re-asserted here to pin the
     boundary explicitly)."""
-    x_strategy, x_outcome = _pair_x()  # acquires Burgundy: months 5, miles 100,000, fees 30,235
+    x_strategy, x_outcome = _pair_x()  # acquires TravelOne: months 5, miles 100,000, fees 4,999
     z_strategy = _strategy(
         "z",
-        allocation={SpendCategory.TRAVEL: BURGUNDY, SpendCategory.DINING: INFINIA},
-        acquire=(BURGUNDY,),
-        transfers=((BURGUNDY, 96_000), (INFINIA, 26_993)),
+        allocation={SpendCategory.TRAVEL: TRAVELONE, SpendCategory.DINING: INFINIA},
+        acquire=(TRAVELONE,),
+        transfers=((TRAVELONE, 63_007), (INFINIA, 26_993)),
         claimed=90_000,
     )
-    z_outcome = _outcome("z", months=7, miles=90_000, fees=30_235)  # worse on every dimension
+    z_outcome = _outcome("z", months=7, miles=90_000, fees=4_999)  # slower, fewer miles, same fees
     ranked = rank(((z_strategy, z_outcome), (x_strategy, x_outcome)), _context(snapshot), weights)
     assert [r.strategy.strategy_id for r in ranked] == ["x"]
 

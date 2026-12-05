@@ -37,6 +37,9 @@
   partner_name: Accor
   program_name: ALL - Accor Live Limitless
   partner_type: hotel
-  source: user scope request 2026-07-04; live partner of HDFC and HSBC. NOTE Axis REMOVED Accor on 2026-04-02 (rivo.pe Axis rewards guide 2026) — no Axis links below.
+  # Which issuers transfer here, and on what terms, is link data with its own
+  # source and date: see transfer_links.yaml (HDFC, HSBC, and Axis again since
+  # its Travel EDGE T&C, read 2026-12-04, after the 2026-04-02 removal).
+  source: user scope request 2026-07-04 (program identity only)
   verified_on: 2026-07-04
   needs_verification: false

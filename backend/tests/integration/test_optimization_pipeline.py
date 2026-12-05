@@ -40,6 +40,7 @@ from app.optimization.ranking import load_ranking_weights, rank
 from app.optimization.strategies import generate_candidates
 from app.simulation.projector import simulate
 from app.valuation.opportunities import enumerate_opportunities
+from tests.catalog_variants import atlas_at_one_to_two
 
 TODAY = date(2026, 7, 4)
 from pathlib import Path  # noqa: E402
@@ -178,11 +179,9 @@ def test_full_chain_is_deterministic(snapshot: CatalogSnapshot) -> None:
     assert run() == run()
 
 
-def test_atlas_never_acquired_across_chain(snapshot: CatalogSnapshot) -> None:
-    """The Phase 4 requirement holds through the full chain: no ranked
-    strategy acquires the discontinued Atlas, even when its 1:2 KrisFlyer
-    ratio would tempt the generator."""
-    atlas: UUID = seed_id("card", "axis-atlas")
+def _chain_acquisitions(snapshot: CatalogSnapshot) -> tuple[list[UUID], list[UUID | None]]:
+    """Run the whole chain for a Regalia-only wallet; return every card the
+    ranked strategies acquire and every card the feasibility options add."""
     context = _context(
         snapshot,
         {SpendCategory.TRAVEL: 120_000, SpendCategory.DINING: 20_000},
@@ -192,7 +191,35 @@ def test_atlas_never_acquired_across_chain(snapshot: CatalogSnapshot) -> None:
     verdict = assess_feasibility(opportunities, context)
     candidates = generate_candidates(opportunities, verdict, context)
     pairs = tuple((c, simulate(c, context)) for c in candidates)
-    for entry in rank(pairs, context, WEIGHTS):
-        assert atlas not in entry.strategy.cards_to_acquire
-    for option in verdict.adjustment_options:
-        assert option.add_card_id != atlas
+    ranked = rank(pairs, context, WEIGHTS)
+    acquired = [card for entry in ranked for card in entry.strategy.cards_to_acquire]
+    added = [option.add_card_id for option in verdict.adjustment_options]
+    return acquired, added
+
+
+def test_atlas_never_acquired_across_chain(snapshot: CatalogSnapshot) -> None:
+    """The Phase 4 requirement holds through the full chain: no ranked
+    strategy acquires the discontinued Atlas, even when it would tempt the
+    generator. Atlas is priced at its pre-2027 1:2 (tests/catalog_variants.py):
+    at the seeded 2:1 nothing would want it, so the guard would go untested."""
+    atlas: UUID = seed_id("card", "axis-atlas")
+    acquired, added = _chain_acquisitions(atlas_at_one_to_two(snapshot))
+    assert atlas not in acquired
+    assert atlas not in added
+
+
+def test_control_the_chain_would_acquire_an_acquirable_atlas(snapshot: CatalogSnapshot) -> None:
+    """Positive control for the test above: with Atlas made acquirable, the
+    same chain DOES pick it up, so the guard test is really testing it."""
+    atlas: UUID = seed_id("card", "axis-atlas")
+    tempting = atlas_at_one_to_two(snapshot)
+    unguarded = tempting.model_copy(
+        update={
+            "cards": tuple(
+                c.model_copy(update={"acquirable": True}) if c.id == atlas else c
+                for c in tempting.cards
+            )
+        }
+    )
+    acquired, added = _chain_acquisitions(unguarded)
+    assert atlas in acquired or atlas in added
