@@ -9,18 +9,13 @@ The current state of the project, not its history. This file is **overwritten in
 
 ---
 
-**Last updated:** 2026-12-04, Axis seed batch 2. Two sources were added: Axis's **Travel EDGE transfer T&C** and **Magnus for Burgundy's 2027 notice**.
-- Every Axis transfer row is issuer-sourced and cleared, at the 2027 ratios: Atlas 2:1, Burgundy 5:2.
-- Axis flags went **5 → 1**; the Burgundy card row is still flagged, for eligibility ([`research/coverage/issuers/axis.md`](research/coverage/issuers/axis.md)).
-- Backend suite **851 passed**; ruff and `mypy app` are clean.
-
-**Not committed, not deployed:** HDFC seed batch 1 (2026-11-22) and Axis seed batches 1 and 2 (2026-12-04) are in the working tree only.
+**Last updated:** 2026-12-05, deploy. HDFC seed batch 1, Axis seed batches 1 and 2, and the goal engine's verified-only build (`08112b2`) are **committed and live**.
+- Backend suite **851 passed** in CI; ruff and `mypy app` are clean.
+- Axis is down to **1 flag** (the Burgundy card row, for eligibility); HDFC has none ([`research/coverage/`](research/coverage/README.md)).
 
 | Where | Catalog |
 |---|---|
-| Working tree | `cat-d3b1af679339` |
-| `HEAD` | `cat-eda2f5df6edd` |
-| Live DB | `cat-10cfcc27cd0b` |
+| Working tree, `HEAD`, live DB and live API | `cat-d3b1af679339` (engine 0.2.0) |
 
 ## Snapshot
 
@@ -28,7 +23,7 @@ The current state of the project, not its history. This file is **overwritten in
 
 The **broadened scope is not yet in the catalog**. It is still the MVP's 9 cards and 7 currencies, with 4 transfer partners (KrisFlyer, Maharaja Club, Marriott Bonvoy, Accor). Since Axis batch 2 there are **18 transfer links** and **12 rows flagged `needs_verification`** (30 on 2026-11-16). **HDFC has no flagged rows; Axis has 1.** Award charts cover **India → Singapore only** (economy, business, first): the unverifiable London and New York rows were removed on 2026-11-22. The rule that no recommendation may be built from unverified rows is enforced on **Best Card**, **the goal engine** (both: unverified figures are removed, not labelled, and what was left out is named) and Portfolio View's category leader.
 
-**Deployed:** frontend on Vercel (`opti-miles.vercel.app`), backend on Render (`optimiles-api.onrender.com`), Supabase Postgres at migration **0012**.
+**Deployed:** frontend on Vercel (`opti-miles.vercel.app`), backend on Render (`optimiles-api.onrender.com`), Supabase Postgres at migration **0012**. Last deploy 2026-12-05 (`05e752c`).
 
 ---
 
@@ -111,16 +106,12 @@ The **broadened scope is not yet in the catalog**. It is still the MVP's 9 cards
     - To close Axis: N2 (eligibility), N3 (lounge terms), N5 (the transfer fee, which no Axis document states).
   - **HSBC, Amex, SBI:** not started.
 - **Still on the user:** the Render LLM key and model, and a sign-in with a Google account that isn't a test user.
-- **Seed changes: reload the live DB (`seeds/load_to_db.py`) before pushing the backend.** The API reads verification flags from the YAML at runtime, so a backend deployed first would mark rows verified while the DB still serves their old values. **Live is `cat-10cfcc27cd0b`; `HEAD` is `cat-eda2f5df6edd`** (London/New York chart rows removed); **the working tree is `cat-d3b1af679339`** (plus HDFC seed batch 1 and Axis seed batches 1 and 2, all uncommitted). Reload before deploying. The loader deactivates the two chart rows rather than deleting them, so saved goals that reference them keep their foreign key.
+- **Seed changes: reload the live DB (`seeds/load_to_db.py`) before pushing the backend.** The API reads verification flags from the YAML at runtime, so a backend deployed first would mark rows verified while the DB still serves their old values. The loader reads `DATABASE_URL` from `backend/.env`, writes through the transaction pooler, and fails unless the DB reads back as the seed version. It deactivates removed rows rather than deleting them, so saved goals that reference them keep their foreign key. **Live = `HEAD` = `cat-d3b1af679339`.**
 - **Issuer PDFs in `docs/TnC-docs/` are never committed** (user decision 2026-11-17: the repo is public). They are excluded locally via `.git/info/exclude`.
 
 ### Next up
 - **Week 48 — one bank at a time:** close HDFC, then Axis, then HSBC, then start Amex. Details in `weekly-goals.md`.
-- **Commit and deploy the seed batches.**
-  - `08112b2` (Session 3) is committed, not pushed.
-  - HDFC seed batch 1 and Axis seed batches 1 and 2 are **not committed**: review them line by line, then commit.
-  - The `mypy app` errors in `knowledge/verified.py` are fixed by an uncommitted change in the working tree. Commit it with the batches, or CI's type-check fails.
-  - Deploy order: reload the live DB (`cat-d3b1af679339`), then push the backend, then the frontend. After it: open the Listed tier.
+- **Open the Listed tier** (Week 47's Session 4), now that the verified-only work is live.
 - **Dated seed changes to make by hand** (no effective-from field yet):
 
   | Date | Change |
@@ -165,6 +156,7 @@ The **broadened scope is not yet in the catalog**. It is still the MVP's 9 cards
   - retry the snapshot load on a cold pooler
   - a real-DB round-trip test for saving
   - `CapUse` small fixes: it can round up, its ids depend on YAML order, and it should carry `over_cap_earn`
+  - bump `actions/checkout@v4` and `astral-sh/setup-uv@v5` in the workflows: GitHub warns their Node 20 runtime is deprecated (CI still passes)
 - **Deferred:**
   - two-part streaming response (D-5)
   - preference-aware ranking weights (DP-07)
@@ -242,41 +234,23 @@ The **broadened scope is not yet in the catalog**. It is still the MVP's 9 cards
 
 ## Last session notes
 
-2026-12-04, Axis seed batch 2 ([`research/coverage/issuers/axis.md`](research/coverage/issuers/axis.md)). Decision log `2026-12-04-axis-travel-edge-transfer-terms.md`.
+2026-12-05, deploy. Everything that had piled up in the working tree is committed and live.
 
-- **Sources:**
-  - **S3, Axis's Travel EDGE terms page** (the user's link). Section 7 gives, per card:
-    - every partner's ratio and group (A or B);
-    - the Group A and B caps;
-    - the minimum transfer;
-    - processing in working days.
-
-    It fulfils dossier N1 and is saved as text in `TnC-docs/Axis/`.
-  - **S4, Magnus for Burgundy's 2027 notice** (saved by the user). From 1 Jan 2027:
-    - Group A **5:2** (5:4 today), capped at 1.5 lakh points (2 lakh today);
-    - Travel EDGE 5X on ₹1L a month (₹2L today);
-    - 24 per ₹200 above ₹1.5L.
-
-    Later dates: no pooling from 1 Apr; ₹40,000 fee with a ₹75L relationship-value waiver from 1 Jul.
-- **Seed batch 2** (in the working tree, not committed). Catalog `cat-d3b1af679339`, 12 flags (16 before):
-  - **Six Axis links cleared:** KrisFlyer, Maharaja Club (new) and Accor (back), for each currency, at the 2027 ratios (A1, now extended to Burgundy).
-    - Processing is stored in calendar days: 14, 7 and 3.
-    - The ₹235 fee stays secondary; no Axis document states it.
-  - **Burgundy:** base rate and Travel EDGE rate cleared (S4); Travel EDGE cap ₹1L. The card row stays flagged for eligibility (A4), so goal plans never propose acquiring it.
-  - **Axis points expiry:** the MITC contradicts itself on closure ("immediately" on p.39, "30 days after" on p.40). The text shows both.
-- **Effect:**
-  - Burgundy drops from 24 to 12 KrisFlyer miles per ₹100 on Travel EDGE, and from 4.8 to 2.4 elsewhere.
-  - On the default goal fixture no acquisition is worth making any more.
-  - Atlas → KrisFlyer is now verified, at 2:1.
-- **Tests:**
-  - **Variant:** `burgundy_on_2026_terms` keeps the generator, attribution and feasibility mechanics tests that need a strong Burgundy.
-  - **Real-seed companions** pin the new answers.
-  - **Three vacuous guards** gained controls: the fee cap, the narration verdict, and the Atlas add-card guard.
-  - **New real-seed tests:** Burgundy's ₹1L cap, the 1.5 lakh cap biting a plan, and the card flag keeping Burgundy out of plans.
-  - **Result:** 851 pass; ruff and mypy are clean.
-  - **Review:** `backend-reviewer` reviewed it twice, with no critical findings.
+- **Commits pushed to `main`:**
+  - `08112b2`: the goal engine builds plans from verified rows only (committed 22 Nov, unpushed until now)
+  - `758498d`: type annotations in `knowledge/verified.py`, so `mypy app` passes (it had 10 errors). No behaviour change
+  - `05e752c`: HDFC seed batch 1 and Axis seed batches 1 and 2, with their tests, the coverage dossiers and their decision logs. Batch details are in the dossiers ([`hdfc.md`](research/coverage/issuers/hdfc.md), [`axis.md`](research/coverage/issuers/axis.md))
+- **Deploy, in the documented order:**
+  1. Live DB reloaded from the seeds: round-trip OK at `cat-d3b1af679339`.
+  2. Pushed. `backend-ci` passed (lint, mypy, 851 tests).
+  3. Render deployed `05e752c`: `/health` reports engine 0.2.0 and `cat-d3b1af679339`.
+  4. Vercel production deployed `05e752c`. The frontend also built cleanly locally first.
+- **Smoke checks on the live site:**
+  - `/v1/best-card` and `/v1/portfolio` answer from `cat-d3b1af679339`. With no program chosen, Best Card ranks by points.
+  - Atlas → KrisFlyer is live at **2:1**, minimum 500, cap 30,000 EDGE Miles a year, **verified**. Atlas's Accor and Maharaja Club links are live too.
+  - `/`, `/best-card`, `/cards` and `/goals/new` return 200. Signed-in pages were not clicked through.
+- **Your Travel EDGE partner-list link** (`/travel/pointstransfer/partnerlist`) was absorbed: the terms page on the same site (S3) has the same partners plus groups, caps, minimum and timing. The Axis dossier records it.
 - **Waiting on the user:**
-  - review and commit HDFC batch 1 and Axis batches 1 and 2;
-  - approve the live DB reload and deploy;
-  - decide Axis A4 and A3;
-  - save Axis N3 (lounge terms) and HDFC N1–N3.
+  - decide Axis A4 (Burgundy eligibility) and A3 (tell holders about the 1 Jan devaluations);
+  - save Axis N3 (lounge terms) and N5 (the transfer fee), and HDFC N1–N3;
+  - the Render LLM key, and a sign-in with a Google account that isn't a test user.

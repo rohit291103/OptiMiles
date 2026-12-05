@@ -49,9 +49,9 @@ Save these as PDFs. Put HDFC ones in `TnC-docs/HDFC/` and Axis ones in `TnC-docs
 
 **Done when:**
 - [ ] The HDFC dossier has no ❓ or 🟡 rows, apart from anything waiting on N4.
-- [ ] Seeds match the dossier, and the live DB has been reloaded.
+- [x] Seeds match the dossier, and the live DB has been reloaded.
 
-**Started early, 22 Nov:** D1 and D2 decided, and seed batch 1 applied (the user confirmed the PDF data as verified). It was **not committed**; found 4 Dec. HDFC has no flagged rows left. Still to do: extract N1–N3 once you've saved them, then reload the live DB and deploy.
+**Started early, 22 Nov:** D1 and D2 decided, and seed batch 1 applied (the user confirmed the PDF data as verified). HDFC has no flagged rows left. **Committed and deployed 5 Dec** (live DB reloaded first). Still to do: extract N1–N3 once you've saved them.
 
 ### Session 2 — Axis, first pass
 
@@ -59,7 +59,7 @@ Save these as PDFs. Put HDFC ones in `TnC-docs/HDFC/` and Axis ones in `TnC-docs
 - [x] `research/coverage/issuers/axis.md` exists with every checklist row filled: Atlas, Magnus for Burgundy, EDGE Miles, EDGE Rewards, and the full Travel EDGE transfer table.
 - [x] Axis seed batch 1 is drafted. This replaces the 5 Axis rows left over from Week 47.
 
-**Done 4 Dec, partly:** the dossier exists and every row has a status, but the transfer table is mostly ❓ until Axis N1 is saved. Seed batch 1 is applied (Atlas → KrisFlyer 2:1 from Axis's notice; Atlas fees re-sourced), not committed. The 5 Axis rows are inside the dossier now but **still flagged**: the documents saved can't clear them.
+**Done 4 Dec, partly:** the dossier exists and every row has a status, but the transfer table is mostly ❓ until Axis N1 is saved. Seed batch 1 is applied (Atlas → KrisFlyer 2:1 from Axis's notice; Atlas fees re-sourced); committed and deployed 5 Dec. The 5 Axis rows are inside the dossier now but **still flagged**: the documents saved can't clear them.
 
 ### Session 3 — Close Axis, start HSBC
 
@@ -67,7 +67,7 @@ Save these as PDFs. Put HDFC ones in `TnC-docs/HDFC/` and Axis ones in `TnC-docs
 - [ ] Axis is closed and seeded.
 - [ ] The HSBC dossier's first pass is done.
 
-**Mostly done 4 Dec (seed batch 2):** Axis is seeded and down to 1 flag.
+**Mostly done 4 Dec (seed batch 2, committed and deployed 5 Dec):** Axis is seeded and down to 1 flag.
 - **Cleared:**
   - every Axis transfer row, at the 2027 ratios, using S3 and S4;
   - Burgundy's earn rules.
@@ -86,7 +86,7 @@ HSBC has not started.
 
 ### Not this week
 
-- **The Listed tier** (Week 47's Session 4) is in the tracker's Next up. Goal-engine enforcement (Week 47's Session 3) was built and tested on 22 Nov; its commit and deploy are in the tracker.
+- **The Listed tier** (Week 47's Session 4) is in the tracker's Next up. Goal-engine enforcement (Week 47's Session 3) was built and tested on 22 Nov and deployed 5 Dec.
 - **KrisFlyer** starts once the four banks are closed.
 - **SmartBuy re-check (HDFC N4):** the offer page after 30-11-2026. **Now due.**
 
