@@ -38,6 +38,7 @@ a flag flips. With no flags the view IS the catalog, version unchanged.
 
 import hashlib
 from collections.abc import Iterable, Set
+from typing import Protocol
 from uuid import UUID
 
 from app.domain import (
@@ -48,6 +49,13 @@ from app.domain import (
     WithheldItem,
     WithheldReason,
 )
+
+
+class _Row(Protocol):
+    """Any catalog row: all a flag needs to match is its id."""
+
+    @property
+    def id(self) -> UUID: ...
 
 
 def verification_digest(unverified_ids: Set[UUID]) -> str:
@@ -62,7 +70,7 @@ def verified_snapshot(snapshot: CatalogSnapshot, unverified_ids: Set[UUID]) -> C
     if not unverified_ids:
         return snapshot
 
-    def kept(rows):
+    def kept[R: _Row](rows: Iterable[R]) -> tuple[R, ...]:
         return tuple(row for row in rows if row.id not in unverified_ids)
 
     cards = kept(snapshot.cards)
@@ -174,7 +182,15 @@ def withheld_for_goal(
     return tuple(dict.fromkeys(sorted(items, key=WithheldItem.sort_key)))
 
 
-def _item(card: Card, held: Set[UUID], reason: WithheldReason, **detail) -> WithheldItem:
+def _item(
+    card: Card,
+    held: Set[UUID],
+    reason: WithheldReason,
+    *,
+    category_slug: SpendCategory | None = None,
+    program_id: UUID | None = None,
+    program_name: str | None = None,
+) -> WithheldItem:
     return WithheldItem(
         card_id=card.id,
         bank=card.bank,
@@ -182,5 +198,7 @@ def _item(card: Card, held: Set[UUID], reason: WithheldReason, **detail) -> With
         in_wallet=card.id in held,
         acquirable=card.acquirable,
         reason=reason,
-        **detail,
+        category_slug=category_slug,
+        program_id=program_id,
+        program_name=program_name,
     )
